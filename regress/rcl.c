@@ -5,8 +5,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
+#include <unistd.h>
 #include <rcl/rcl.h>
+#include <rcl/arguments.h>
 #include <rcl/error_handling.h>
+#include <rcl/expand_topic_name.h>
+#include <rcl/log_level.h>
+#include <rcl/security.h>
 #include <rcutils/logging.h>
 
 #define OK(call) \
@@ -195,6 +201,80 @@ static void reset_callback_on_null_timer(void)
   puts(ret == RCL_RET_TIMER_INVALID ? "ok" : "bug: accepted");
 }
 
+static void log_levels_copy(void)
+{
+  struct counter counter;
+  rcl_allocator_t allocator = counting(&counter);
+  rcl_log_levels_t source = rcl_get_zero_initialized_log_levels(), copy = source;
+  OK(rcl_log_levels_init(&source, &allocator, 4));
+  OK(rcl_log_levels_add_logger_setting(&source, "one", 10));
+  OK(rcl_log_levels_copy(&source, &copy));
+  OK(rcl_log_levels_add_logger_setting(&copy, "two", 20));
+  OK(rcl_log_levels_add_logger_setting(&copy, "three", 20));
+  OK(rcl_log_levels_fini(&copy));
+  puts(overrun ? "bug: wrote outside the array" : "ok");
+}
+
+// 読めないページの直前に置いた領域。1バイトでも先を読むと落ちる。
+static char * before_unmapped_page(size_t size)
+{
+  long page = sysconf(_SC_PAGESIZE);
+  char * pages = mmap(NULL, 2 * page, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  mprotect(pages + page, page, PROT_NONE);
+  return pages + page - size;
+}
+
+static void deprecated_remap_at_end(void)
+{
+  const char ** argv = (const char **)before_unmapped_page(sizeof(char *));
+  argv[0] = "a:=b";
+  rcl_arguments_t arguments = rcl_get_zero_initialized_arguments();
+  (void)rcutils_logging_set_logger_level("rcl", RCUTILS_LOG_SEVERITY_DEBUG);
+  OK(rcl_parse_arguments(1, argv, rcl_get_default_allocator(), &arguments));
+  puts("ok");
+}
+
+static void empty_enclave(void)
+{
+  setenv("ROS_SECURITY_KEYSTORE", "/tmp", 1);
+  rcl_allocator_t allocator = rcl_get_default_allocator();
+  puts(rcl_get_secure_root(before_unmapped_page(1), &allocator) ? "bug: found" : "ok");
+}
+
+static void brace_in_substitution(void)
+{
+  rcutils_string_map_t map = rcutils_get_zero_initialized_string_map();
+  OK(rcutils_string_map_init(&map, 0, rcutils_get_default_allocator()));
+  OK(rcutils_string_map_set(&map, "x", "}"));
+  char * name = NULL;
+  rcl_ret_t ret =
+    rcl_expand_topic_name("/{x}/{node}/foo", "n", "/", &map, rcl_get_default_allocator(), &name);
+  if (ret == RCL_RET_OK && !strcmp(name, "/}/n/foo")) {puts("ok");} else {printf("bug: returned %d\n", ret);}
+}
+
+static void arguments_copy_out_of_memory(void)
+{
+  struct counter counter;
+  rcl_allocator_t allocator = counting(&counter);
+  const char * argv[] = {"exe", "--ros-args", "-p", "x:=1"};
+  rcl_arguments_t source = rcl_get_zero_initialized_arguments();
+  OK(rcl_parse_arguments(4, argv, allocator, &source));
+  for (long fail = 0; fail < 100; fail++) {
+    rcl_arguments_t copy = rcl_get_zero_initialized_arguments();
+    counter.fail_after = counter.calls + fail;
+    rcl_ret_t ret = rcl_arguments_copy(&source, &copy);
+    counter.fail_after = INT64_MAX;
+    if (ret != RCL_RET_OK) {
+      rcl_reset_error();
+      continue;
+    }
+    rcl_params_t * overrides = NULL;
+    OK(rcl_arguments_get_param_overrides(&copy, &overrides));
+    puts(overrides ? "ok" : "bug: parameter overrides silently lost");
+    return;
+  }
+}
+
 static const struct {const char * name; void (* run)(void);} CASES[] = {
   {"timer_max_period", timer_max_period},
   {"repeated_wait", repeated_wait},
@@ -203,6 +283,11 @@ static const struct {const char * name; void (* run)(void);} CASES[] = {
   {"concurrent_wait", concurrent_wait},
   {"event_on_null_publisher", event_on_null_publisher},
   {"reset_callback_on_null_timer", reset_callback_on_null_timer},
+  {"log_levels_copy", log_levels_copy},
+  {"deprecated_remap_at_end", deprecated_remap_at_end},
+  {"empty_enclave", empty_enclave},
+  {"brace_in_substitution", brace_in_substitution},
+  {"arguments_copy_out_of_memory", arguments_copy_out_of_memory},
 };
 
 int main(int argc, char ** argv)

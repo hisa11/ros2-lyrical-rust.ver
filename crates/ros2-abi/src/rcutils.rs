@@ -385,3 +385,123 @@ unsafe extern "C" {
     );
     pub fn rcutils_logging_logger_is_enabled_for(name: *const c_char, severity: c_int) -> bool;
 }
+
+// 文字列・パス・ログレベル（librcl が使う）
+unsafe extern "C" {
+    pub fn rcutils_repl_str(
+        str: *const c_char,
+        from: *const c_char,
+        to: *const c_char,
+        allocator: *const rcutils_allocator_t,
+    ) -> *mut c_char;
+    pub fn rcutils_is_directory(abs_path: *const c_char) -> bool;
+    pub fn rcutils_join_path(
+        left_hand_path: *const c_char,
+        right_hand_path: *const c_char,
+        allocator: rcutils_allocator_t,
+    ) -> *mut c_char;
+    pub fn rcutils_to_native_path(
+        path: *const c_char,
+        allocator: rcutils_allocator_t,
+    ) -> *mut c_char;
+    pub fn rcutils_logging_severity_level_from_string(
+        severity_string: *const c_char,
+        allocator: rcutils_allocator_t,
+        severity: *mut c_int,
+    ) -> rcutils_ret_t;
+}
+
+// ハッシュ表・可変長文字列・SHA-256・ログの設定（librcl が使う）
+unsafe extern "C" {
+    pub static g_rcutils_logging_initialized: core::sync::atomic::AtomicBool;
+
+    pub fn rcutils_split(
+        str: *const c_char,
+        delimiter: c_char,
+        allocator: rcutils_allocator_t,
+        string_array: *mut rcutils_string_array_t,
+    ) -> rcutils_ret_t;
+
+    pub fn rcutils_get_zero_initialized_hash_map() -> rcutils_hash_map_t;
+    pub fn rcutils_hash_map_string_hash_func(key_str: *const c_void) -> usize;
+    pub fn rcutils_hash_map_string_cmp_func(val1: *const c_void, val2: *const c_void) -> c_int;
+    pub fn rcutils_hash_map_init(
+        hash_map: *mut rcutils_hash_map_t,
+        initial_capacity: usize,
+        key_size: usize,
+        data_size: usize,
+        key_hashing_func: rcutils_hash_map_key_hasher_t,
+        key_cmp_func: rcutils_hash_map_key_cmp_t,
+        allocator: *const rcutils_allocator_t,
+    ) -> rcutils_ret_t;
+    pub fn rcutils_hash_map_fini(hash_map: *mut rcutils_hash_map_t) -> rcutils_ret_t;
+    pub fn rcutils_hash_map_set(
+        hash_map: *mut rcutils_hash_map_t,
+        key: *const c_void,
+        value: *const c_void,
+    ) -> rcutils_ret_t;
+    pub fn rcutils_hash_map_unset(
+        hash_map: *mut rcutils_hash_map_t,
+        key: *const c_void,
+    ) -> rcutils_ret_t;
+    pub fn rcutils_hash_map_key_exists(
+        hash_map: *const rcutils_hash_map_t,
+        key: *const c_void,
+    ) -> bool;
+    pub fn rcutils_hash_map_get(
+        hash_map: *const rcutils_hash_map_t,
+        key: *const c_void,
+        data: *mut c_void,
+    ) -> rcutils_ret_t;
+    pub fn rcutils_hash_map_get_next_key_and_data(
+        hash_map: *const rcutils_hash_map_t,
+        previous_key: *const c_void,
+        key: *mut c_void,
+        data: *mut c_void,
+    ) -> rcutils_ret_t;
+
+    pub fn rcutils_get_zero_initialized_char_array() -> rcutils_char_array_t;
+    pub fn rcutils_char_array_init(
+        char_array: *mut rcutils_char_array_t,
+        buffer_capacity: usize,
+        allocator: *const rcutils_allocator_t,
+    ) -> rcutils_ret_t;
+    pub fn rcutils_char_array_fini(char_array: *mut rcutils_char_array_t) -> rcutils_ret_t;
+    pub fn rcutils_char_array_vsprintf(
+        char_array: *mut rcutils_char_array_t,
+        format: *const c_char,
+        args: VaList<'_>,
+    ) -> rcutils_ret_t;
+    pub fn rcutils_char_array_strncat(
+        char_array: *mut rcutils_char_array_t,
+        src: *const c_char,
+        n: usize,
+    ) -> rcutils_ret_t;
+
+    pub fn rcutils_sha256_init(ctx: *mut rcutils_sha256_ctx_t);
+    pub fn rcutils_sha256_update(ctx: *mut rcutils_sha256_ctx_t, data: *const u8, data_len: usize);
+    pub fn rcutils_sha256_final(ctx: *mut rcutils_sha256_ctx_t, output_hash: *mut u8);
+
+    pub fn rcutils_logging_initialize_with_allocator(
+        allocator: rcutils_allocator_t,
+    ) -> rcutils_ret_t;
+    pub fn rcutils_logging_set_output_handler(function: rcutils_logging_output_handler_t);
+    pub fn rcutils_logging_set_default_logger_level(level: c_int);
+    pub fn rcutils_logging_set_logger_level(name: *const c_char, level: c_int) -> rcutils_ret_t;
+    pub fn rcutils_logging_format_message(
+        location: *const rcutils_log_location_t,
+        severity: c_int,
+        name: *const c_char,
+        timestamp: rcutils_time_point_value_t,
+        msg: *const c_char,
+        logging_output: *mut rcutils_char_array_t,
+    ) -> rcutils_ret_t;
+    pub fn rcutils_logging_console_output_handler(
+        location: *const rcutils_log_location_t,
+        severity: c_int,
+        name: *const c_char,
+        timestamp: rcutils_time_point_value_t,
+        format: *const c_char,
+        args: *mut VaList<'_>,
+    );
+}

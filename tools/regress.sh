@@ -10,7 +10,7 @@ tools/dev.sh exec env NAME="$NAME" OVERLAY="/ws/$OVERLAY" bash -ec '
   mkdir -p target/regress
   includes=$(for d in /opt/ros/lyrical/include/*/; do printf -- "-I%s " "$d"; done)
   gcc -O2 -Wall -Wextra -Wno-unused-parameter -o "target/regress/$NAME" "regress/$NAME.c" $includes -L/opt/ros/lyrical/lib \
-    -lrcl -lrcutils -lrmw -Wl,-rpath-link,/opt/ros/lyrical/lib -lpthread
+    -lrcl -lrcutils -lrmw -lrcl_yaml_param_parser -Wl,-rpath-link,/opt/ros/lyrical/lib -lpthread
   set +e
   status=0
   printf "%-32s %-52s %s\n" "" C Rust
