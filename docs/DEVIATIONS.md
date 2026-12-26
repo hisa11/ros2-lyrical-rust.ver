@@ -84,10 +84,13 @@
 | `rcl_wait_set_clear` を挟まずに `rcl_wait` を繰り返す（タイマーあり） | guard conditionの配列の外に書く | 容量で止める |
 | `rcl_wait_set_resize` の確保失敗 | 元の配列が漏れる。タイマーの個数だけが残り、次の `rcl_wait` がnullを読む | 解放し、個数も0にする |
 | `rcl_wait_set_init` の途中失敗 | 確保済みの配列が漏れる | 解放する |
-| タイマーの周期が非常に長い（`INT64_MAX` など） | `now + period` が負に回り込み、すぐ発火する | `INT64_MAX` で止まり、発火しない |
+| 周期が非常に長いタイマー（`INT64_MAX` など）を含む `rcl_wait` | 次の予定時刻が負に回り込んで「最も早い」と判定され、同じ時計の短いタイマーがあっても起きない（20msのタイマーが `timeout` の1秒まで遅れることを確認） | 予定時刻を `INT64_MAX` で止める |
 | `rcl_timer_init2` の確保失敗 | 登録していないコールバックを外そうとしてエラーログを出す | 出さない |
 | `rcl_timer_set_on_reset_callback` に未初期化のタイマー | nullを読む | `RCL_RET_TIMER_INVALID` |
 | ROS時刻の上書きが有効かどうかのフラグ | `/clock` を受けるスレッドと時刻を読むスレッドが排他なしで触る | アトミック |
 | サービス観測用パブリッシャの終了失敗 | トピック名が漏れる | 解放する |
 | サービス観測の開始・送信の失敗 | エラーを消してから読むので `error not set` になる | 元のエラーを残す |
 | `rcl_publisher_event_init` / `rcl_subscription_event_init` に未初期化のエンドポイント | nullを読む | `RCL_RET_INVALID_ARGUMENT` |
+
+### 挙動は同じで中身が違うもの
+- `rcl_wait` が戻るときの「呼ぶ時刻になったか」の判定は、同じ時計のタイマーが並んでいるあいだ、時刻を1回だけ取る（上流はタイマーごと）。

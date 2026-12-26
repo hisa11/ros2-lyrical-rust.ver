@@ -510,6 +510,33 @@ unsafe fn wait_duration(
     Ok(duration)
 }
 
+/// 呼ぶ時刻になっていないタイマーを null にする。残ったものがあれば true。
+/// 同じ時計のタイマーが続くあいだは、時刻を1回だけ取る。
+unsafe fn keep_ready_timers(timers: &mut [*const rcl_timer_t]) -> Result<bool, rcl_ret_t> {
+    let mut clock = null_mut();
+    let mut now = 0;
+    let mut any = false;
+    for slot in timers.iter_mut().filter(|timer| !timer.is_null()) {
+        let timer = &*(**slot).r#impl;
+        if !timer.canceled.load(Ordering::SeqCst) {
+            if timer.clock != clock {
+                let ret = rcl_clock_get_now(timer.clock, &mut now);
+                if ret != RCL_RET_OK {
+                    expect_error_is_set(ret);
+                    return Err(ret);
+                }
+                clock = timer.clock;
+            }
+            if timer.next_call_time.load(Ordering::SeqCst) <= now {
+                any = true;
+                continue;
+            }
+        }
+        *slot = null();
+    }
+    Ok(any)
+}
+
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rcl_wait(wait_set: *mut rcl_wait_set_t, timeout: i64) -> rcl_ret_t {
     check_arg!(wait_set, RCL_RET_INVALID_ARGUMENT);
@@ -598,20 +625,10 @@ pub unsafe extern "C" fn rcl_wait(wait_set: *mut rcl_wait_set_t, timeout: i64) -
         duration.as_ref().map_or(null(), |duration| duration),
     );
 
-    let mut any_timer_is_ready = false;
-    for timer in timers.iter_mut().filter(|timer| !timer.is_null()) {
-        let mut ready = false;
-        let ret = rcl_timer_is_ready(*timer, &mut ready);
-        if ret != RCL_RET_OK {
-            expect_error_is_set(ret);
-            return ret;
-        }
-        if ready {
-            any_timer_is_ready = true;
-        } else {
-            *timer = null();
-        }
-    }
+    let any_timer_is_ready = match keep_ready_timers(timers) {
+        Ok(any) => any,
+        Err(ret) => return ret,
+    };
     if wait_ret != RMW_RET_OK && wait_ret != RMW_RET_TIMEOUT {
         let message = rcutils_get_error_string();
         set_error_fmt!(c"Error from rmw_wait(): %d %s", wait_ret, message.str.as_ptr());
