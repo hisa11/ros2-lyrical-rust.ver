@@ -7,6 +7,7 @@
 pub use libc;
 
 pub mod rcutils;
+pub mod rcl_yaml_param_parser;
 pub mod rmw;
 pub mod rosidl;
 

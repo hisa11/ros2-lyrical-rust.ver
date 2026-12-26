@@ -21,7 +21,9 @@ for module in modules:
         # Cの名前がtypedefでないときは `/// c-name: struct foo_s` と書く。
         alias = re.search(r"c-name: (.+)", attributes)
         c_name = alias.group(1).strip() if alias else name
-        path = f"ros2_abi::{module}::{name}"
+        # ジェネリックな型は要素型でレイアウトが変わらないので u8 で代表させる。
+        generic = re.search(rf"pub struct {name}<", source)
+        path = f"ros2_abi::{module}::{name}" + ("::<u8>" if generic else "")
         body.append(f'    println!("_Static_assert(sizeof({c_name}) == {{}}, \\"sizeof {c_name}\\");", size_of::<{path}>());')
         body.append(f'    println!("_Static_assert(_Alignof({c_name}) == {{}}, \\"align {c_name}\\");", align_of::<{path}>());')
         for field in re.findall(r"^    pub (r#\w+|\w+):", fields, re.M):

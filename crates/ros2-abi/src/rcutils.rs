@@ -314,6 +314,11 @@ unsafe extern "C" {
         max_length: usize,
         allocator: rcutils_allocator_t,
     ) -> *mut c_char;
+    pub fn rcutils_decode_base64(
+        base64_str: *const c_char,
+        output: *mut rcutils_uint8_array_t,
+        allocator: *const rcutils_allocator_t,
+    ) -> rcutils_ret_t;
     pub fn rcutils_get_env(env_name: *const c_char, env_value: *mut *const c_char)
     -> *const c_char;
 
