@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# bench/<名前>.c を C版とRust版で交互に走らせ、項目ごとの中央値と最小値を比べる。
+# bench/<名前>.c（または .cpp）を C版とRust版で交互に走らせ、項目ごとの中央値と最小値を比べる。
 #   tools/bench.sh rcl                                  全項目
 #   RUNS=9 OVERLAY=target/overlay/lib BENCH_ONLY=wait tools/bench.sh rcl
 set -euo pipefail
@@ -10,10 +10,13 @@ tools/dev.sh exec env NAME="$NAME" RUNS="${RUNS:-5}" OVERLAY="/ws/${OVERLAY:-tar
   source /opt/ros/lyrical/setup.bash
   out=target/bench/$NAME; mkdir -p "$out"; rm -f "$out"/*.txt
   [ -n "$BENCH_ONLY" ] || unset BENCH_ONLY
-  includes=$(for d in /opt/ros/lyrical/include/*/; do printf -- "-I%s " "$d"; done)
-  libraries=$(sed -n "s|^// libs: ||p" "bench/$NAME.c")
-  gcc -O2 -o "$out/bench" "bench/$NAME.c" $includes -L/opt/ros/lyrical/lib $libraries \
-    -Wl,-rpath-link,/opt/ros/lyrical/lib
+  source=$(ls bench/"$NAME".c*); compiler=gcc; [ "${source##*.}" = c ] || compiler=g++
+  if [ "$source" -nt "$out/bench" ]; then
+    includes=$(for d in /opt/ros/lyrical/include/*/; do printf -- "-I%s " "$d"; done)
+    libraries=$(sed -n "s|^// libs: ||p" "$source")
+    $compiler -O2 -Wno-deprecated-declarations -o "$out/bench" "$source" $includes -L/opt/ros/lyrical/lib $libraries \
+      -Wl,-rpath-link,/opt/ros/lyrical/lib
+  fi
   overlay=$OVERLAY
   if [ -n "$ONLY" ]; then  # 挙げた .so だけRust版にする
     overlay=$PWD/$out/overlay; rm -rf "$overlay"; mkdir -p "$overlay"
