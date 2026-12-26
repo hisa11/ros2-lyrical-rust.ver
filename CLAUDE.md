@@ -27,6 +27,7 @@ tools/dev.sh build [crate]    # target/overlay（配布用）と target/overlay-
 tools/abi_check.sh [lib.so]   # 公開シンボル・SONAME・依存をaptの実物と比較
 tools/layout_check.sh [mod]   # ros2-abi の構造体を実物のヘッダと比較
 tools/conformance.sh <pkg>    # 上流テストをC版とRust版で実行して差分を出す
+tools/hybrid.sh <pkg> <mod..> # 挙げたモジュールだけRust、残りはCの .so を作ってテスト（移植の途中で使う）
 ```
 
 - Rust は 1.99 以上（可変長引数の関数定義を使う）。

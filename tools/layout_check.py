@@ -10,11 +10,12 @@ STRUCT = re.compile(
 )
 
 modules = sys.argv[1:] or sorted(p.stem for p in ABI.glob("*.rs") if p.stem != "lib")
-headers, body = [], []
+headers, include_dirs, body = [], [], []
 for module in modules:
     source = (ABI / f"{module}.rs").read_text()
     for line in re.findall(r"^//! c-headers: (.*)$", source, re.M):
         headers += [h for h in line.split() if h not in headers]
+    include_dirs += re.findall(r"^//! c-include: (.*)$", source, re.M)
     for attributes, _, name, fields in STRUCT.findall(source):
         if "repr(C" not in attributes or "c-name: none" in attributes:
             continue
@@ -45,6 +46,7 @@ if not body:
     '[package]\nname = "layout"\nversion = "0.0.0"\nedition = "2024"\n\n'
     '[dependencies]\nros2-abi = { path = "../../crates/ros2-abi" }\n\n[workspace]\n'
 )
+(OUT / "include-dirs").write_text("".join(f"-I/ws/{d} " for d in include_dirs))
 includes = "\n".join(f'    println!("#include <{h}>");' for h in ["stddef.h", *headers])
 (OUT / "src/main.rs").write_text("#![allow(unused_unsafe)]\n"
     "fn width<T, F>(_: fn(&T) -> &F) -> usize {\n    size_of::<F>()\n}\n\n"
