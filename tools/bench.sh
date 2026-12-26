@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # bench/<名前>.c を C版とRust版で交互に走らせ、項目ごとの中央値と最小値を比べる。
 #   tools/bench.sh rcl                                  全項目
-#   RUNS=9 OVERLAY=target/overlay BENCH_ONLY=wait tools/bench.sh rcl
+#   RUNS=9 OVERLAY=target/overlay/lib BENCH_ONLY=wait tools/bench.sh rcl
 set -euo pipefail
 cd "$(dirname "$0")/.."
 NAME=${1:?bench name}
-tools/dev.sh exec env NAME="$NAME" RUNS="${RUNS:-5}" OVERLAY="/ws/${OVERLAY:-target/overlay}" \
+tools/dev.sh exec env NAME="$NAME" RUNS="${RUNS:-5}" OVERLAY="/ws/${OVERLAY:-target/overlay/lib}" \
   ONLY="${ONLY:-}" BENCH_ONLY="${BENCH_ONLY:-}" bash -ec '
   source /opt/ros/lyrical/setup.bash
   out=target/bench/$NAME; mkdir -p "$out"; rm -f "$out"/*.txt
