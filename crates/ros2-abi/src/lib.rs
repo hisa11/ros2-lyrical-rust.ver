@@ -7,6 +7,8 @@
 pub use libc;
 
 pub mod rcutils;
+pub mod rmw;
+pub mod rosidl;
 
 /// `RCUTILS_SET_ERROR_MSG`
 #[macro_export]

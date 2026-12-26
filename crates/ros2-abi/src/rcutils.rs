@@ -1,4 +1,7 @@
 //! `rcutils/*.h`
+//!
+//! c-headers: rcutils/allocator.h rcutils/error_handling.h rcutils/logging.h
+//! c-headers: rcutils/filesystem.h rcutils/process.h rcutils/shared_library.h rcutils/sha256.h rcutils/types.h
 use core::ffi::{VaList, c_char, c_int, c_uint, c_void};
 
 pub type rcutils_ret_t = c_int;

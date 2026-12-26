@@ -7,7 +7,7 @@ description: Rust版ライブラリが本物の ROS 2 Lyrical と同じ挙動か
 原則：**オラクルは本物のC版**。テストは自作より先に upstream の gtest をそのまま使い、同じテストバイナリを C版 / Rust版 の `.so` に差し替えて2回走らせる。
 
 1. `tools/dev.sh build` — コンテナ内で全クレートをビルドし `target/overlay/lib` に並べる。
-2. `tools/abi_check.sh` — 公開シンボルの過不足、SONAME、構造体レイアウト。
+2. `tools/abi_check.sh`（公開シンボルの過不足、SONAME、依存）と `tools/layout_check.sh`（構造体レイアウト）。
 3. `tools/conformance.sh <package>` — upstream テスト。C版のベースラインとRust版を続けて走らせ、差分を出す。
 4. `tools/integration.sh` — rclcpp / rclpy / ros2cli / rosbag2 を各RMWで動かす。
 

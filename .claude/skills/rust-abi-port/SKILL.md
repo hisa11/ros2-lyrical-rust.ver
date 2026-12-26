@@ -28,7 +28,7 @@ description: ROS 2 のCライブラリを ABI互換の Rust cdylib に移植・�
 
 ## レビュー用チェックリスト
 1. 所有権：確保と解放が同じallocatorか。エラー経路で漏れ・二重解放がないか。
-2. レイアウト：`repr(C)` の並び・幅・符号がヘッダ通りか（`tools/abi_check.sh` のレイアウト検査に入っているか）。
+2. レイアウト：`repr(C)` の並び・幅・符号がヘッダ通りか（`tools/layout_check.sh` が通るか）。
 3. 整数：`size * n` の溢れ、`size_t` → `int` の縮小、`strlen + 1`。
 4. 文字列：NUL終端しない `n` 指定、空文字列、非UTF-8。`str` に変換しない。
 5. 並行性：グローバルの読み書きに happens-before があるか。コールバックをロック保持中に呼んでいないか。

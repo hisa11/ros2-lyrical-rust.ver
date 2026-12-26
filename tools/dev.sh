@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 開発コンテナの入口。
 #   tools/dev.sh up             イメージとコンテナを用意し、upstream を取得する
-#   tools/dev.sh build          全クレートをビルドして target/overlay{,-fi}/lib に置く
+#   tools/dev.sh build [crate]  ビルドして target/overlay{,-fi}/lib に置く（省略時は全クレート）
 #   tools/dev.sh exec <cmd...>  コンテナ内（ROS環境つき）で実行する
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -32,24 +32,25 @@ up() {
 build() {
   # overlay: 配布用。overlay-fi: upstream テスト用（RCUTILS_ENABLE_FAULT_INJECTION 相当を有効化）。
   in_ros bash -euc '
-    export CARGO_TARGET_DIR=/ws/target/cargo
+    select=(--workspace); wanted="lib*.so"
+    if [ $# -gt 0 ]; then select=(-p "$1"); wanted="lib$1.so"; fi
     place() {  # <cargo出力> <overlay>
       mkdir -p "$2/lib"
-      for so in "$1"/release/lib*.so; do install -m 644 "$so" "$2/lib/"; done
+      for so in "$1"/release/$wanted; do install -m 644 "$so" "$2/lib/"; done
     }
-    cargo build -q --release --workspace
+    CARGO_TARGET_DIR=/ws/target/cargo cargo build -q --release "${select[@]}"
     place target/cargo target/overlay
     # 上流のテストは mimick でPLTを差し替えて libc を偽装する。full RELRO だとRustはGOTを直接読むため、
     # テスト用だけ partial にしてPLT経由の呼び出しにする。
     RUSTFLAGS="-C relro-level=partial" CARGO_TARGET_DIR=/ws/target/cargo-fi \
-      cargo build -q --release --workspace --features fault-injection
+      cargo build -q --release "${select[@]}" --features fault-injection
     place target/cargo-fi target/overlay-fi
-  '
+  ' _ "$@"
 }
 
 case "${1:-}" in
   up) up ;;
-  build) build ;;
+  build) shift; build "$@" ;;
   exec) shift; in_ros "$@" ;;
   *) sed -n '2,6p' "$0"; exit 2 ;;
 esac
