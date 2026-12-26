@@ -29,6 +29,8 @@ for module in modules:
         body.append(f'    println!("_Static_assert(_Alignof({c_name}) == {{}}, \\"align {c_name}\\");", align_of::<{path}>());')
         for field in re.findall(r"^    pub (r#\w+|\w+):", fields, re.M):
             c_field = field.removeprefix("r#")
+            if c_field == "wait_mark":  # 上流に無いメンバー。全体の大きさが同じことだけを確かめる
+                continue
             body.append(
                 f'    println!("_Static_assert(offsetof({c_name}, {c_field}) == {{}}, \\"{c_name}.{c_field}\\");", '
                 f"core::mem::offset_of!({path}, {field}));"

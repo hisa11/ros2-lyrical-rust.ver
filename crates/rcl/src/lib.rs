@@ -4,6 +4,9 @@
 //! `ros2_abi::rcl` / `ros2_abi::rcl_impl` のC宣言を通して呼ぶ。こうしておくと `tools/hybrid.sh` で
 //! 任意のモジュールだけを上流のCに戻して、不具合がどのファイルにあるかを切り分けられる。
 //! 同じ `.so` の中の呼び出しなので、LTOで直接の呼び出しになる。
+//!
+//! `extern "C"` 関数の前提は上流のヘッダと同じで、ポインタ引数は「null、またはヘッダの契約どおり
+//! 有効な領域を指す」とする。
 
 /// モジュール間でだけ使うC関数を、動的シンボル表から外す（上流の `RCL_LOCAL` に相当）。
 #[allow(unused_macros)]
@@ -12,6 +15,34 @@ macro_rules! hidden {
         core::arch::global_asm!($(concat!(".hidden ", stringify!($name))),+);
     };
 }
+
+/// `RCL_SET_ERROR_MSG(rmw_get_error_string().str)`。今のエラー文に、ここの位置を足して設定し直す。
+#[allow(unused_macros)]
+macro_rules! forward_error {
+    () => {{
+        let message = ros2_abi::rcutils::rcutils_get_error_string();
+        ros2_abi::rcutils::rcutils_set_error_state(
+            message.str.as_ptr(),
+            concat!(file!(), "\0").as_ptr().cast(),
+            line!() as usize,
+        )
+    }};
+}
+
+/// `RCUTILS_LOG_*_NAMED(ROS_PACKAGE_NAME, ...)`
+#[allow(unused_macros)]
+macro_rules! log {
+    ($severity:ident, $($arg:tt)*) => {
+        ros2_abi::log_named!(ros2_abi::rcutils::$severity, c"rcl".as_ptr(), $($arg)*)
+    };
+}
+#[allow(unused_macros)]
+macro_rules! debug {
+    ($($arg:tt)*) => { log!(RCUTILS_LOG_SEVERITY_DEBUG, $($arg)*) };
+}
+
+#[allow(dead_code)]
+mod util;
 
 #[cfg(port_arguments)]
 mod arguments;

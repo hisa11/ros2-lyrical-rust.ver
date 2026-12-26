@@ -55,3 +55,39 @@
 - 型の違う上書きは効かない。ファイルに `x: 1` があると `-p x:=1.5` を渡しても `1` のまま。
 - `a/b` や `a.b` のように区切り文字を含むキーを入れ子で使うと、次の兄弟キーの名前がずれる（`ns: {sub/node1: ..., node2: ...}` の `node2` が `ns/sub/node2` になる）。
 - 同じノードを2回書くと、入れ子のパラメータ（`group: {rate: 1}`）は上書きされず2つ登録される。
+
+## librosidl_runtime_c.so
+
+### 直したバグ
+| 箇所 | 上流 | こちら |
+|---|---|---|
+| 使われない参照型の削除（`rosidl_runtime_c_type_description_utils_prune_referenced_type_descriptions_in_place`。`coerce_to_valid…` なども経由する） | ハッシュ表が指している要素を上書きしながらたどるため、正しい入力でも失敗したり、間違った集合のまま成功を返したりする | 必要な要素を新しい配列へ移す |
+| `type_description_is_valid` に内容の違う重複型 | `return false`（=`RCUTILS_RET_OK`）で成功扱い | 元のエラーコードを返す |
+| `append_field` / `append_referenced_*` の確保失敗、`capacity > size` の列、自分自身の要素の追加 | 二重解放や範囲外の `fini` | 複製を作り終えてから足す。失敗時は何も変えない |
+| 文字列列・メッセージ列の `__Sequence__copy` の途中失敗 | 未初期化の要素を `fini` してプロセスが終了する | 伸ばした領域を0で埋める |
+| `copy_init_sequence_from_referenced_type_descriptions_map` の失敗 | `*sequence` が解放済み領域を指す | null |
+| `U16String__assignn` / `__resize` に巨大な長さ | バイト数の計算が桁あふれする | false |
+| プリミティブ列の `copy` / `are_equal` に `rosidl::Buffer` を持つ列 | 要素の配列として読み、フラグまで写す | 入力がBufferなら `copy` は false。比較は両方が同じBufferを指すときだけ真 |
+| `Field` / `IndividualTypeDescription` / `TypeDescription` の `get_type_description_sources` | 自分自身が欠け、末尾に空の要素が付く | 自分自身と参照型を返す |
+| `FieldType__init` | `capacity` と `string_capacity` が未初期化 | 0 |
+| 静的な型記述 | 最初の呼び出しで組み立てる（排他なし） | コンパイル時に作る定数 |
+
+### 挙動は同じで中身が違うもの
+- 型記述の列に要素を足すとき、空きがあれば使う。`capacity` は必ずしも1ずつ増えない。
+
+## librcl.so
+
+### 直したバグ
+| 箇所 | 上流 | こちら |
+|---|---|---|
+| `rcl_wait` の重複検査 | エンティティ側の1つの `bool` を毎回 false に戻してから使う。同じguard conditionを2つのwait setで並行に待つと、重複していないのに `added multiple times` で失敗することがある | `rcl_wait` ごとの番号を記録し、一致したときだけ実際に探して確かめる |
+| `rcl_wait_set_clear` を挟まずに `rcl_wait` を繰り返す（タイマーあり） | guard conditionの配列の外に書く | 容量で止める |
+| `rcl_wait_set_resize` の確保失敗 | 元の配列が漏れる。タイマーの個数だけが残り、次の `rcl_wait` がnullを読む | 解放し、個数も0にする |
+| `rcl_wait_set_init` の途中失敗 | 確保済みの配列が漏れる | 解放する |
+| タイマーの周期が非常に長い（`INT64_MAX` など） | `now + period` が負に回り込み、すぐ発火する | `INT64_MAX` で止まり、発火しない |
+| `rcl_timer_init2` の確保失敗 | 登録していないコールバックを外そうとしてエラーログを出す | 出さない |
+| `rcl_timer_set_on_reset_callback` に未初期化のタイマー | nullを読む | `RCL_RET_TIMER_INVALID` |
+| ROS時刻の上書きが有効かどうかのフラグ | `/clock` を受けるスレッドと時刻を読むスレッドが排他なしで触る | アトミック |
+| サービス観測用パブリッシャの終了失敗 | トピック名が漏れる | 解放する |
+| サービス観測の開始・送信の失敗 | エラーを消してから読むので `error not set` になる | 元のエラーを残す |
+| `rcl_publisher_event_init` / `rcl_subscription_event_init` に未初期化のエンドポイント | nullを読む | `RCL_RET_INVALID_ARGUMENT` |

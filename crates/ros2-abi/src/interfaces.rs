@@ -76,6 +76,12 @@ pub struct type_description_interfaces__srv__GetTypeDescription_Response {
     pub extra_information: type_description_interfaces__msg__KeyValue__Sequence,
 }
 
+// `service_msgs/msg/ServiceEventInfo`
+pub const service_msgs__msg__ServiceEventInfo__REQUEST_SENT: u8 = 0;
+pub const service_msgs__msg__ServiceEventInfo__REQUEST_RECEIVED: u8 = 1;
+pub const service_msgs__msg__ServiceEventInfo__RESPONSE_SENT: u8 = 2;
+pub const service_msgs__msg__ServiceEventInfo__RESPONSE_RECEIVED: u8 = 3;
+
 pub type rcl_logging_ret_t = c_int;
 pub const RCL_LOGGING_RET_OK: rcl_logging_ret_t = 0;
 pub const RCL_LOGGING_RET_ERROR: rcl_logging_ret_t = 2;
@@ -186,4 +192,10 @@ unsafe extern "C" {
     pub fn type_description_interfaces__srv__GetTypeDescription_Response__init(
         msg: *mut type_description_interfaces__srv__GetTypeDescription_Response,
     ) -> bool;
+}
+
+unsafe extern "C" {
+    pub fn rosidl_dynamic_typesupport_serialization_support_fini(
+        serialization_support: *mut crate::rmw::rosidl_dynamic_typesupport_serialization_support_t,
+    ) -> rcutils_ret_t;
 }

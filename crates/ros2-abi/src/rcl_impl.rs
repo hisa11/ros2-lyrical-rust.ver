@@ -8,7 +8,7 @@
 //! c-headers: ./rcl/remap_impl.h ./rcl/service_impl.h ./rcl/subscription_impl.h ./rcl/timer_impl.h
 //! c-headers: ./rcl/service_event_publisher.h
 use core::ffi::{c_char, c_int, c_uint, c_void};
-use core::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize};
+use core::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, AtomicUsize, Ordering};
 
 use crate::rcl::*;
 use crate::rcl_yaml_param_parser::rcl_params_t;
@@ -39,6 +39,26 @@ pub struct rcl_arguments_impl_t {
     pub allocator: rcl_allocator_t,
 }
 
+/// 直前にこのエンティティを調べた `rcl_wait` の番号。上流の構造体の末尾にある詰め物の中に置くので、
+/// 大きさと他のメンバーの位置は変わらない。
+///
+/// 上流は `in_use_by_waitset` を `rcl_wait` のたびに全部 false にしてから true にし直すため、同じ
+/// エンティティを別の wait set で並行に待つと、重複していないのに重複と判定することがある。
+#[repr(transparent)]
+#[derive(Default)]
+pub struct WaitMark(AtomicU32);
+
+impl WaitMark {
+    /// 今回の番号を記録する。すでに同じ番号だったら true。
+    #[inline]
+    pub fn mark(&self, wait: u32) -> bool {
+        // 他のスレッドと競合しても見逃すだけで、別の `rcl_wait` の番号とは一致しない。
+        let seen = self.0.load(Ordering::Relaxed) == wait;
+        self.0.store(wait, Ordering::Relaxed);
+        seen
+    }
+}
+
 /// c-name: struct rcl_client_impl_s
 #[repr(C)]
 pub struct rcl_client_impl_t {
@@ -51,6 +71,7 @@ pub struct rcl_client_impl_t {
     pub remapped_service_name: *mut c_char,
     pub type_hash: rosidl_type_hash_t,
     pub in_use_by_waitset: bool,
+    pub wait_mark: WaitMark,
 }
 
 /// c-name: struct rcl_context_impl_s
@@ -74,12 +95,12 @@ pub struct rcl_event_impl_t {
 
 /// c-name: struct rcl_guard_condition_impl_s
 #[repr(C)]
-#[derive(Clone, Copy)]
 pub struct rcl_guard_condition_impl_t {
     pub rmw_handle: *mut rmw_guard_condition_t,
     pub allocated_rmw_guard_condition: bool,
     pub options: rcl_guard_condition_options_t,
     pub in_use_by_waitset: bool,
+    pub wait_mark: WaitMark,
 }
 
 /// c-name: struct rcl_init_options_impl_s
@@ -144,7 +165,6 @@ pub struct rcl_service_event_publisher_t {
 
 /// c-name: struct rcl_service_impl_s
 #[repr(C)]
-#[derive(Clone, Copy)]
 pub struct rcl_service_impl_t {
     pub options: rcl_service_options_t,
     pub actual_request_subscription_qos: rmw_qos_profile_t,
@@ -154,17 +174,18 @@ pub struct rcl_service_impl_t {
     pub remapped_service_name: *mut c_char,
     pub type_hash: rosidl_type_hash_t,
     pub in_use_by_waitset: bool,
+    pub wait_mark: WaitMark,
 }
 
 /// c-name: struct rcl_subscription_impl_s
 #[repr(C)]
-#[derive(Clone, Copy)]
 pub struct rcl_subscription_impl_t {
     pub options: rcl_subscription_options_t,
     pub actual_qos: rmw_qos_profile_t,
     pub rmw_handle: *mut rmw_subscription_t,
     pub type_hash: rosidl_type_hash_t,
     pub in_use_by_waitset: bool,
+    pub wait_mark: WaitMark,
 }
 
 /// c-name: struct rcl_timer_impl_s
@@ -185,6 +206,7 @@ pub struct rcl_timer_impl_t {
     pub on_schedule_change_callback: rcl_event_callback_t,
     pub on_schedule_change_user_data: *const c_void,
     pub in_use_by_waitset: bool,
+    pub wait_mark: WaitMark,
 }
 
 /// c-name: none

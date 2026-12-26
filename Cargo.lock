@@ -9,7 +9,39 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
+name = "rcl"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "ros2-abi",
+]
+
+[[package]]
+name = "rcl_yaml_param_parser"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "ros2-abi",
+]
+
+[[package]]
 name = "rcutils"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "ros2-abi",
+]
+
+[[package]]
+name = "rmw"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "ros2-abi",
+]
+
+[[package]]
+name = "rmw_implementation"
 version = "0.1.0"
 dependencies = [
  "libc",
@@ -21,4 +53,12 @@ name = "ros2-abi"
 version = "0.1.0"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "rosidl_runtime_c"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "ros2-abi",
 ]
