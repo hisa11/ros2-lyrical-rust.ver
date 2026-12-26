@@ -1,6 +1,7 @@
 # 上流との違い
 
 ここに無い違いはバグとして扱う。「上流」は `tools/upstream.lock` の版。
+外から観測できるものは `tools/regress.sh rcutils` / `tools/regress.sh rcl` でC版とRust版の挙動を並べて確かめられる。
 
 ## 全体
 - エラー文の末尾に付く `, at <ファイル>:<行>` はRust側の位置になる。
@@ -22,15 +23,12 @@
 | 範囲外の severity で `rcutils_logging_format_message` | 配列の外を読む | `RCUTILS_RET_ERROR` |
 | `rcutils_logging_initialize` の失敗 | アロケータだけ設定されたまま残る | 元のまま |
 | `rcutils_char_array_resize` の失敗 | 解放済みのポインタが残り、後の `fini` で二重解放 | 元のバッファを保つ |
-| `rcutils_string_array_resize` / `rcutils_hash_map` の拡張失敗 | 一時領域が漏れる | 漏れない |
 | `rcutils_string_map_getn` / `key_existsn` | `n` より長いキーに誤って一致することがある（`"foobar"` の先頭3文字 `foo` でキー `foobar` に当たる） | ちょうど `n` 文字のキーだけに一致 |
 | `rcutils_string_map_reserve` で縮小 | 途中に空きがあると後ろの要素が失われる | 前に詰めてから縮める |
 | `rcutils_start_process` | 解放関数に `state` ではなく `&state` を渡す。引数配列の確保失敗で漏れる | 修正 |
 | 子プロセスの `exec` 失敗 | `exit()` で親の `atexit` と未出力の標準出力まで実行する | `_exit(127)` |
 | `rcutils_repl_str` で `from` が空 | 無限ループ | 複製を返す |
-| `rcutils_format_string_limit` で `limit == 0` | 桁あふれ | null |
 | `rcutils_join_path` | 2047バイトで黙って切れる | 切れない |
-| `rcutils_get_symbol` | 以前の `dlerror` が残っていると、見つかったシンボルまで失敗になる | 先に消す |
 | `rcutils_cli_get_option` に空の範囲 | 範囲外を読む | null |
 
 ### 挙動は同じで中身が違うもの

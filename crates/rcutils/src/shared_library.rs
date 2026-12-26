@@ -75,8 +75,6 @@ pub unsafe extern "C" fn rcutils_get_symbol(
         set_error!(c"invalid inputs arguments");
         return null_mut();
     }
-    // 以前の失敗が残っていると、見つかったシンボルまでエラー扱いになる。
-    libc::dlerror();
     let symbol = libc::dlsym((*lib).lib_pointer, symbol_name);
     let error = libc::dlerror();
     if !error.is_null() {

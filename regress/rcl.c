@@ -1,78 +1,16 @@
 // 上流にある不具合の再現。docs/DEVIATIONS.md の「直したバグ」のうち、外から観測できるものを1つずつ試す。
 // 使い方: rcl <項目名>   直っていれば "ok"、上流の不具合が出れば "bug: ..." を出す（クラッシュもありうる）。
-#include <pthread.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <sys/mman.h>
-#include <unistd.h>
+// libs: -lrcl -lrcutils -lrmw -lrcl_yaml_param_parser
 #include <rcl/rcl.h>
 #include <rcl/arguments.h>
 #include <rcl/error_handling.h>
 #include <rcl/expand_topic_name.h>
 #include <rcl/log_level.h>
 #include <rcl/security.h>
-#include <rcutils/logging.h>
-
-#define OK(call) \
-  do { \
-    if ((call) != RCL_RET_OK) { \
-      printf("unexpected failure: %s: %s\n", #call, rcl_get_error_string().str); \
-      exit(2); \
-    } \
-  } while (0)
+#include "common.h"
 
 static rcl_context_t context;
 
-// 確保した領域を数えるアロケータ。fail_after 回目以降の確保は失敗させる。
-struct counter {long live, calls, fail_after;};
-// 各領域の前に大きさ、後ろに見張りの 0xA5 を GUARD バイト置き、範囲外への書き込みを調べる。
-#define GUARD 4096
-static bool overrun;
-static void check(char * block)
-{
-  size_t size = *(size_t *)block;
-  for (size_t i = 0; i < GUARD; i++) {overrun |= (unsigned char)block[16 + size + i] != 0xA5;}
-}
-static void * count_alloc(size_t size, void * state)
-{
-  struct counter * c = state;
-  if (++c->calls > c->fail_after) {return NULL;}
-  c->live++;
-  char * block = malloc(16 + size + GUARD);
-  *(size_t *)block = size;
-  memset(block + 16 + size, 0xA5, GUARD);
-  return block + 16;
-}
-static void count_free(void * pointer, void * state)
-{
-  if (!pointer) {return;}
-  ((struct counter *)state)->live--;
-  check((char *)pointer - 16);
-  free((char *)pointer - 16);
-}
-static void * count_realloc(void * pointer, size_t size, void * state)
-{
-  void * moved = count_alloc(size, state);
-  if (moved && pointer) {
-    size_t old = *(size_t *)((char *)pointer - 16);
-    memcpy(moved, pointer, old < size ? old : size);
-    count_free(pointer, state);
-  }
-  return moved;
-}
-static void * count_calloc(size_t n, size_t size, void * state)
-{
-  void * pointer = count_alloc(n * size, state);
-  if (pointer) {memset(pointer, 0, n * size);}
-  return pointer;
-}
-static rcl_allocator_t counting(struct counter * c)
-{
-  *c = (struct counter) {0, 0, INT64_MAX};
-  return (rcl_allocator_t) {count_alloc, count_free, count_realloc, count_calloc, c};
-}
 
 // 周期 INT64_MAX のタイマーと 20ms のタイマーを同時に待つ。20ms で起きるはず。
 static void timer_max_period(void)
@@ -215,21 +153,12 @@ static void log_levels_copy(void)
   puts(overrun ? "bug: wrote outside the array" : "ok");
 }
 
-// 読めないページの直前に置いた領域。1バイトでも先を読むと落ちる。
-static char * before_unmapped_page(size_t size)
-{
-  long page = sysconf(_SC_PAGESIZE);
-  char * pages = mmap(NULL, 2 * page, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-  mprotect(pages + page, page, PROT_NONE);
-  return pages + page - size;
-}
-
 static void deprecated_remap_at_end(void)
 {
   const char ** argv = (const char **)before_unmapped_page(sizeof(char *));
   argv[0] = "a:=b";
   rcl_arguments_t arguments = rcl_get_zero_initialized_arguments();
-  (void)rcutils_logging_set_logger_level("rcl", RCUTILS_LOG_SEVERITY_DEBUG);
+  OK(rcutils_logging_set_logger_level("rcl", RCUTILS_LOG_SEVERITY_DEBUG));
   OK(rcl_parse_arguments(1, argv, rcl_get_default_allocator(), &arguments));
   puts("ok");
 }
@@ -275,7 +204,7 @@ static void arguments_copy_out_of_memory(void)
   }
 }
 
-static const struct {const char * name; void (* run)(void);} CASES[] = {
+static const case_t CASES[] = {
   {"timer_max_period", timer_max_period},
   {"repeated_wait", repeated_wait},
   {"resize_failure", resize_failure},
@@ -292,16 +221,12 @@ static const struct {const char * name; void (* run)(void);} CASES[] = {
 
 int main(int argc, char ** argv)
 {
-  if (argc < 2) {
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(*CASES); i++) {puts(CASES[i].name);}
-    return 0;
+  if (argc > 1) {
+    rcl_init_options_t options = rcl_get_zero_initialized_init_options();
+    OK(rcl_init_options_init(&options, rcl_get_default_allocator()));
+    context = rcl_get_zero_initialized_context();
+    OK(rcl_init(0, NULL, &options, &context));
   }
-  rcl_init_options_t options = rcl_get_zero_initialized_init_options();
-  OK(rcl_init_options_init(&options, rcl_get_default_allocator()));
-  context = rcl_get_zero_initialized_context();
-  OK(rcl_init(0, NULL, &options, &context));
-  for (size_t i = 0; i < sizeof(CASES) / sizeof(*CASES); i++) {
-    if (!strcmp(CASES[i].name, argv[1])) {CASES[i].run();}
-  }
+  RUN_CASE(CASES, argv[1]);
   return 0;
 }
