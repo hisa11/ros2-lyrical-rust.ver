@@ -1,0 +1,22 @@
+[package]
+name = "rcutils"
+description = "librcutils.so のABI互換Rust実装"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+# upstream の RCUTILS_ENABLE_FAULT_INJECTION に相当。テスト用で、配布版では無効。
+fault-injection = []
+
+[dependencies]
+libc.workspace = true
+ros2-abi.workspace = true
+
+[lints]
+workspace = true

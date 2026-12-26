@@ -1,0 +1,28 @@
+# Conformance environment: the real ROS 2 Lyrical binaries on Ubuntu 26.04,
+# and the upstream test dependencies. The Rust toolchain is mounted from the host (tools/dev.sh).
+FROM ros:lyrical
+
+RUN apt-get update \
+ && apt-get upgrade -y \
+ && apt-get install -y --no-install-recommends \
+      abigail-tools \
+      libbenchmark-dev \
+      libspdlog-dev \
+      libyaml-dev \
+      ninja-build \
+      strace \
+      valgrind \
+      ros-lyrical-ament-cmake-gmock \
+      ros-lyrical-ament-cmake-gtest \
+      ros-lyrical-demo-nodes-cpp \
+      ros-lyrical-demo-nodes-py \
+      ros-lyrical-launch-testing \
+      ros-lyrical-launch-testing-ros \
+      ros-lyrical-mimick-vendor \
+      ros-lyrical-osrf-testing-tools-cpp \
+      ros-lyrical-performance-test-fixture \
+      ros-lyrical-rmw-cyclonedds-cpp \
+      ros-lyrical-rmw-zenoh-cpp \
+      ros-lyrical-rosbag2 \
+      ros-lyrical-test-msgs \
+ && rm -rf /var/lib/apt/lists/*

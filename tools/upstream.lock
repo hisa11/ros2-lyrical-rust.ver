@@ -1,0 +1,7 @@
+# <repo> <tag>   ros:lyrical (Ubuntu 26.04) の apt に入っている版に合わせる。
+ros2/rcutils 7.1.5
+ros2/rcl 10.4.6
+ros2/rmw 7.10.3
+ros2/rmw_implementation 3.1.8
+ros2/rosidl 5.2.3
+ros2/rcl_logging 3.4.1

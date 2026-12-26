@@ -1,0 +1,7 @@
+# <library> <symbol>  # 理由
+# error_handling.c の内部TLS変数。ヘッダに宣言がなく、/opt/ros/lyrical の全 .so に参照元が無い。
+librcutils.so gtls_rcutils_error_is_set
+librcutils.so gtls_rcutils_error_state
+librcutils.so gtls_rcutils_error_string
+librcutils.so gtls_rcutils_error_string_is_formatted
+librcutils.so gtls_rcutils_thread_local_initialized

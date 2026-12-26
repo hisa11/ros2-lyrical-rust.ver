@@ -1,0 +1,35 @@
+---
+name: rust-abi-port
+description: ROS 2 のCライブラリを ABI互換の Rust cdylib に移植・変更するときの規約とチェックリスト。crates/ 以下のRustを書く・直す・レビューする前に読む。
+---
+# ABI互換移植の規約
+
+置き換え後の `.so` は、無改造の rclcpp / rclpy / ros2cli / RMW から読み込まれる。**ヘッダは upstream が正**で、こちらが合わせる。
+
+## 構造
+- 1ライブラリ = 1クレート = 1 cdylib。`[lib] name` を upstream と同じにし、`build.rs` で SONAME を付ける。
+- 他のROSライブラリは**動的リンクで呼ぶ**（`ros2-abi` の extern 宣言）。rlibとして取り込むと、エラー状態やログ設定のグローバルが二重になる。C版とRust版がどう混ざっても動くことが条件。
+- 外部crateは `libc` のみを既定とする。追加するときは理由を Cargo.toml に書く。
+
+## 境界の書き方
+- `#[unsafe(no_mangle)] pub unsafe extern "C" fn`。unsafe ブロックには `// SAFETY:` か、関数に前提を書く。
+- Cから来る enum は整数で受ける。Rustの enum で受けると未知の値でUB。
+- ポインタは参照にする前に null を検査する。C側が別名を持てる領域に `&mut` を作らない（`&raw mut` とポインタ演算で扱う）。
+- 利用者に見える領域は必ず渡された `rcutils_allocator_t` で確保・解放する。片方だけRustのallocatorにしない。
+- upstream がアロケーション失敗を返す経路は同じ戻り値で返す（upstreamテストは失敗するallocatorを注入する）。
+- パニックは `panic = "abort"`。C境界を越えさせない。`unwrap` や添字アクセスをC入力に対して使わない。
+- `thread_local!` は `const` 初期化かつ Drop なしの型だけ。プロセス終了時や dlclose 後にもログが呼ばれる。
+- 可変長引数は `args: ...`（Rust 1.99以降）。`va_list*` は `*mut VaList`。
+
+## 挙動
+- 戻り値、エラー文字列、NULL時の動作は upstream に合わせる。エラー文中の `file:line` だけは変わってよい。
+- upstream のバグを直すのは、呼び出し側から見て安全側に倒れる場合だけ。直したら `docs/DEVIATIONS.md` に1行。
+- 速くする変更は、先に `perf-bench` で遅いことを示してから入れる。
+
+## レビュー用チェックリスト
+1. 所有権：確保と解放が同じallocatorか。エラー経路で漏れ・二重解放がないか。
+2. レイアウト：`repr(C)` の並び・幅・符号がヘッダ通りか（`tools/abi_check.sh` のレイアウト検査に入っているか）。
+3. 整数：`size * n` の溢れ、`size_t` → `int` の縮小、`strlen + 1`。
+4. 文字列：NUL終端しない `n` 指定、空文字列、非UTF-8。`str` に変換しない。
+5. 並行性：グローバルの読み書きに happens-before があるか。コールバックをロック保持中に呼んでいないか。
+6. fork / atexit / dlclose：静的破棄の順序に依存していないか。
