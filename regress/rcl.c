@@ -2,6 +2,9 @@
 // 後ろのほうの項目は、上流は正しいが移植の途中で一度壊したもの。
 // 使い方: rcl <項目名>   直っていれば "ok"、上流の不具合が出れば "bug: ..." を出す（クラッシュもありうる）。
 // libs: -lrcl -lrcutils -lrmw -lrcl_yaml_param_parser -lrcl_interfaces__rosidl_generator_c -lrcl_interfaces__rosidl_typesupport_c
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <stdatomic.h>
 #include <rcl/rcl.h>
 #include <rcl/arguments.h>
 #include <rcl/error_handling.h>
@@ -13,6 +16,7 @@
 #include <rcl/security.h>
 #include <rcl_interfaces/msg/log.h>
 #include <rcutils/logging_macros.h>
+#include <rmw/rmw.h>
 #include "common.h"
 
 static rcl_context_t context;
@@ -363,6 +367,78 @@ static void rosout_registered_again(void)
   if (left == 0) {puts("ok");} else {printf("bug: %zu publishers left on /rosout\n", left);}
 }
 
+// パブリッシャの破棄を、番号順に決めた時間だけ引き延ばす。実行ファイルの定義が、共有ライブラリのものより先に使われる。
+static int destroy_milliseconds[2];
+static atomic_int destroys_started, destroys_running;
+static void sleep_milliseconds(int milliseconds)
+{
+  nanosleep(&(struct timespec) {milliseconds / 1000, milliseconds % 1000 * 1000000L}, NULL);
+}
+rmw_ret_t rmw_destroy_publisher(rmw_node_t * node, rmw_publisher_t * publisher)
+{
+  rmw_ret_t (* original)(rmw_node_t *, rmw_publisher_t *);
+  *(void **)&original = dlsym(RTLD_NEXT, "rmw_destroy_publisher");
+  int number = atomic_fetch_add(&destroys_started, 1);
+  destroys_running++;
+  if (number < 2) {sleep_milliseconds(destroy_milliseconds[number]);}
+  rmw_ret_t ret = original(node, publisher);
+  destroys_running--;
+  return ret;
+}
+static void wait_for_destroys(int count)
+{
+  while (destroys_started < count) {sleep_milliseconds(1);}
+}
+static void * finish_rosout(void * unused)
+{
+  (void)unused;
+  OK(rcl_logging_rosout_fini());
+  return NULL;
+}
+static void * finish_publisher_for_node(void * node)
+{
+  OK(rcl_logging_rosout_fini_publisher_for_node(node));
+  puts(destroys_running ? "bug: returned while a publisher of the node was being destroyed" : "ok");
+  return NULL;
+}
+
+// 2つのスレッドが同時に /rosout 全体を終えている間に、ノードを終える。
+// 戻ったら呼び出し側はノードを解放するので、そのノードのパブリッシャの破棄が残っていてはいけない。
+static void rosout_two_fini(void)
+{
+  rcl_allocator_t allocator = rcl_get_default_allocator();
+  OK(rcl_logging_configure(&context.global_arguments, &allocator));
+  rcl_node_t node = make_node("last");
+  OK(rcl_logging_rosout_init_publisher_for_node(&node));
+  destroy_milliseconds[0] = 300;
+  pthread_t slow;
+  pthread_create(&slow, NULL, finish_rosout, NULL);
+  wait_for_destroys(1);
+  OK(rcl_logging_rosout_fini());
+  finish_publisher_for_node(&node);
+  pthread_join(slow, NULL);
+}
+
+// 1つのノードのパブリッシャ2つを、ノードの終了と全体の終了が1つずつ破棄する。
+static void rosout_two_publishers_of_node(void)
+{
+  rcl_allocator_t allocator = rcl_get_default_allocator();
+  OK(rcl_logging_configure(&context.global_arguments, &allocator));
+  rcl_node_t first = make_node("same"), second = make_node("same");
+  OK(rcl_logging_rosout_init_publisher_for_node(&first));
+  OK(rcl_logging_rosout_init_publisher_for_node(&second));
+  OK(rcl_logging_rosout_fini_publisher_for_node(&second));
+  OK(rcl_logging_rosout_init_publisher_for_node(&first));
+  destroy_milliseconds[0] = 200;
+  destroy_milliseconds[1] = 500;
+  pthread_t node_thread, all_thread;
+  pthread_create(&node_thread, NULL, finish_publisher_for_node, &first);
+  wait_for_destroys(1);
+  pthread_create(&all_thread, NULL, finish_rosout, NULL);
+  pthread_join(node_thread, NULL);
+  pthread_join(all_thread, NULL);
+}
+
 // 他のスレッドがログを出しているときに fork しても、子でログの設定ができる。
 static void fork_while_logging(void)
 {
@@ -444,6 +520,8 @@ static const case_t CASES[] = {
   {"rosout_node_named_rcl", rosout_node_named_rcl},
   {"rosout_while_logging", rosout_while_logging},
   {"rosout_registered_again", rosout_registered_again},
+  {"rosout_two_fini", rosout_two_fini},
+  {"rosout_two_publishers_of_node", rosout_two_publishers_of_node},
   {"fork_while_logging", fork_while_logging},
   {"wait_on_copies", wait_on_copies},
   {"function_name_in_log", function_name_in_log},

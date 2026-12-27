@@ -152,10 +152,48 @@ static bool sublogger_allocations_throw()
   return ok;
 }
 
+// /rosout のパブリッシャを表に加える途中で、確保する関数が例外を投げる。呼び出し側はノードを捨てる（rclcpp と同じ）ので、
+// 表に、捨てられたノードが残らないこと。
+static bool publisher_allocations_throw()
+{
+  rcl_allocator_t allocator = {throwing_allocate, release, throwing_reallocate, throwing_zero_allocate, nullptr};
+  rcl_init_options_t init_options = rcl_get_zero_initialized_init_options();
+  rcl_context_t context = rcl_get_zero_initialized_context();
+  rcl_node_options_t node_options = rcl_node_get_default_options();
+  if (rcl_init_options_init(&init_options, rcl_get_default_allocator()) != RCL_RET_OK ||
+    rcl_init(0, nullptr, &init_options, &context) != RCL_RET_OK || rcl_logging_rosout_init(&allocator) != RCL_RET_OK)
+  {
+    return false;
+  }
+  for (int number = 0; number < 24; ++number) {
+    auto node = std::make_unique<rcl_node_t>(rcl_get_zero_initialized_node());
+    std::string name = "node" + std::to_string(number);
+    if (rcl_node_init(node.get(), name.c_str(), "", &context, &node_options) != RCL_RET_OK) {return false;}
+    allocations_left = number % 2;  // 0なら項目の確保、1なら項目を入れたあとに表を伸ばす確保
+    bool threw = false;
+    try {
+      if (rcl_logging_rosout_init_publisher_for_node(node.get()) != RCL_RET_OK) {return false;}
+    } catch (const std::bad_alloc &) {
+      threw = true;
+    }
+    allocations_left = -1;
+    if (threw) {
+      std::memset(node.get(), 0xA5, sizeof(rcl_node_t));
+    } else {
+      node.release();  // 動いているノード
+    }
+  }
+  return thrown > 12 && rcl_logging_rosout_fini() == RCL_RET_OK;
+}
+
 int main(int argc, char ** argv)
 {
   if (argc > 1 && std::string(argv[1]) == "sublogger") {
     step("子ロガーの追加中に、確保が例外を投げる", On::this_thread, sublogger_allocations_throw);
+    return failures != 0;
+  }
+  if (argc > 1 && std::string(argv[1]) == "publisher") {
+    step("/rosout のパブリッシャの登録中に、確保が例外を投げる", On::this_thread, publisher_allocations_throw);
     return failures != 0;
   }
   rclcpp::init(argc, argv);

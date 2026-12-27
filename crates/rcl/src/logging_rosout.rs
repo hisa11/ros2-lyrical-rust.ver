@@ -366,6 +366,38 @@ unsafe fn warn_already_registered(node: *const rcl_node_t, logger_name: *const c
     );
 }
 
+/// パブリッシャを表に加える途中。加え終わらなければ、表から外して数を戻す。
+///
+/// `rcutils_hash_map_set` は項目を入れてから表を伸ばすので、伸ばす途中の例外が通り抜けると項目が残る。
+/// 呼び出し側には失敗に見えてノードを捨てるので、残した項目は解放済みのノードを指す。
+struct AddingPublisher {
+    state: MutexGuard<'static, State>,
+    logger_name: *const c_char,
+    finished: bool,
+}
+
+impl AddingPublisher {
+    fn start(mut state: MutexGuard<'static, State>, logger_name: *const c_char) -> Self {
+        state.publishers += 1;
+        Self { state, logger_name, finished: false }
+    }
+}
+
+impl Drop for AddingPublisher {
+    fn drop(&mut self) {
+        if self.finished {
+            return;
+        }
+        // SAFETY: 名前はノードのもので、登録が終わるまで生きている。表に無い名前を外しても何も起きない。
+        unsafe {
+            if unset(&mut self.state.loggers, self.logger_name) != RCUTILS_RET_OK {
+                report_failure(c"failed to unset hashmap: ");
+            }
+        }
+        self.state.publishers -= 1;
+    }
+}
+
 #[unsafe(no_mangle)]
 pub unsafe extern "C-unwind" fn rcl_logging_rosout_init_publisher_for_node(
     node: *mut rcl_node_t,
@@ -409,15 +441,17 @@ pub unsafe extern "C-unwind" fn rcl_logging_rosout_init_publisher_for_node(
     let finished = !state.initialized;
     let overtaken = !finished && contains(&state.loggers, logger_name);
     let ret = if finished || overtaken {
+        drop(state);
         RCUTILS_RET_OK
     } else if state.reserve_for_publisher().is_err() {
+        drop(state);
         RCUTILS_RET_BAD_ALLOC
     } else {
-        let ret = set(&mut state.loggers, logger_name, &entry);
-        state.publishers += (ret == RCUTILS_RET_OK) as usize;
+        let mut adding = AddingPublisher::start(state, logger_name);
+        let ret = set(&mut adding.state.loggers, logger_name, &entry);
+        adding.finished = ret == RCUTILS_RET_OK;
         ret
     };
-    drop(state);
     if ret != RCUTILS_RET_OK {
         set_error!(c"Failed to add publisher to map.");
     }
@@ -435,7 +469,10 @@ pub unsafe extern "C-unwind" fn rcl_logging_rosout_init_publisher_for_node(
 pub unsafe extern "C-unwind" fn rcl_logging_rosout_fini_publisher_for_node(
     node: *mut rcl_node_t,
 ) -> rcl_ret_t {
-    if !lock().initialized {
+    // 別のスレッドの `rcl_logging_rosout_fini` が、このノードのパブリッシャを破棄しているかもしれない。
+    // 戻った後に呼び出し側がノードを解放するので、`RCL_RET_OK` を返す前に必ず終わるまで待つ。
+    // `initialized` が先に false になることもある（さらに別のスレッドが全体を終えた場合）。
+    if !wait_unused(lock(), node as usize).initialized {
         return RCL_RET_OK;
     }
     check_arg!(node, RCL_RET_NODE_INVALID);
@@ -444,8 +481,6 @@ pub unsafe extern "C-unwind" fn rcl_logging_rosout_fini_publisher_for_node(
         return RCL_RET_ERROR;
     }
 
-    // 別のスレッドの `rcl_logging_rosout_fini` が、このノードのパブリッシャを破棄しているかもしれない。
-    // 戻った後に呼び出し側がノードを解放するので、終わるまで待つ。
     let mut state = wait_unused(lock(), node as usize);
     if !state.initialized {
         return RCL_RET_OK;
@@ -458,7 +493,12 @@ pub unsafe extern "C-unwind" fn rcl_logging_rosout_fini_publisher_for_node(
         push_reserved(&mut state.orphans, entry);
     }
     let mut result = RCL_RET_OK;
-    while let Some(orphan) = take_one(&mut state.orphans, |orphan| orphan.node == node) {
+    loop {
+        // 1つ破棄するたびにロックを離すので、その間に残りを別のスレッドが破棄し始めることがある。
+        state = wait_unused(state, node as usize);
+        let Some(orphan) = take_one(&mut state.orphans, |orphan| orphan.node == node) else {
+            break;
+        };
         let ret;
         (state, ret) = finalize(state, orphan);
         if result == RCL_RET_OK {
