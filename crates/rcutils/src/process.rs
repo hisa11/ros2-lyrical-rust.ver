@@ -21,9 +21,8 @@ fn basename(path: &[u8]) -> &[u8] {
     let Some(last) = path.iter().rposition(|&c| c != b'/') else {
         return if path.is_empty() { b"." } else { b"/" };
     };
-    let path = &path[..=last];
-    let start = path.iter().rposition(|&c| c == b'/').map_or(0, |slash| slash + 1);
-    &path[start..]
+    let path = path.get(..=last).unwrap_or(path);
+    path.rsplit(|&c| c == b'/').next().unwrap_or(path)
 }
 
 #[unsafe(no_mangle)]

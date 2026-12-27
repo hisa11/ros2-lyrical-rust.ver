@@ -1,10 +1,14 @@
+"""Rust版 .so の外形を公式の .so と比べる。
+
+abi_check.py [--official <dir>] [--ours <dir>] [lib.so ...]
+"""
+import argparse
 import pathlib
 import re
 import subprocess
 import sys
 
-OFFICIAL = pathlib.Path("/opt/ros/lyrical/lib")
-OVERLAY = pathlib.Path("/ws/target/overlay/lib")
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 ALLOWED_NEEDED = {"libgcc_s.so.1", "ld-linux-x86-64.so.2", "libc.so.6"}
 
 
@@ -30,7 +34,7 @@ def dynamic(path, tag):
 
 def allowed_missing():
     allowed = {}
-    for line in pathlib.Path("/ws/tools/abi_allow_missing.txt").read_text().splitlines():
+    for line in (ROOT / "tools/abi_allow_missing.txt").read_text().splitlines():
         line = line.split("#")[0].split()
         if line:
             allowed.setdefault(line[0], set()).add(line[1])
@@ -38,11 +42,16 @@ def allowed_missing():
 
 
 def main():
-    names = sys.argv[1:] or sorted(p.name for p in OVERLAY.glob("*.so"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--official", type=pathlib.Path, default="/opt/ros/lyrical/lib")
+    parser.add_argument("--ours", type=pathlib.Path, default=ROOT / "target/overlay/lib")
+    parser.add_argument("names", nargs="*")
+    arguments = parser.parse_args()
+    names = arguments.names or sorted(p.name for p in arguments.ours.glob("*.so"))
     allowed = allowed_missing()
     failed = False
     for name in names:
-        official, ours = OFFICIAL / name, OVERLAY / name
+        official, ours = arguments.official / name, arguments.ours / name
         want, have = symbols(official), symbols(ours)
         skip = allowed.get(name, set())
         problems = [f"missing  {s}" for s in sorted(want.keys() - have.keys() - skip)]

@@ -9,6 +9,7 @@ use ros2_abi::rcutils::*;
 use ros2_abi::rmw::*;
 use ros2_abi::{check_allocator, check_arg, check_null_msg, set_error, set_error_fmt};
 
+use crate::installed::check_versions;
 use crate::util::autoinit_logging;
 
 /// 次の `rcl_init` に割り当てる番号。0 は「無効なコンテキスト」の意味なので使わない。
@@ -41,6 +42,10 @@ pub unsafe extern "C" fn rcl_init(
     if !(*context).r#impl.is_null() {
         set_error!(c"rcl_init called on an already initialized context");
         return RCL_RET_ALREADY_INIT;
+    }
+    let ret = check_versions();
+    if ret != RCL_RET_OK {
+        return ret;
     }
     (*context).global_arguments = rcl_get_zero_initialized_arguments();
 

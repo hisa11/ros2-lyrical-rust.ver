@@ -12,6 +12,12 @@ pub struct Description(*const c_char);
 // SAFETY: 書き換えられない文字列リテラルしか指さない。
 unsafe impl Sync for Description {}
 
+impl Description {
+    pub fn as_ptr(&self) -> *const c_char {
+        self.0
+    }
+}
+
 const fn descriptions<const N: usize>(names: [&'static CStr; N]) -> [Description; N] {
     let mut table = [const { Description(c"".as_ptr()) }; N];
     let mut index = 0;

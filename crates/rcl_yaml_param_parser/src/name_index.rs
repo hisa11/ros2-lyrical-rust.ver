@@ -52,10 +52,9 @@ impl NameIndex {
         let hash = hash(name.to_bytes());
         let mut found: Option<usize> = None;
         for position in self.probe(hash) {
-            let slot = self.slots[position];
-            if slot.entry == 0 {
+            let Some(slot) = self.slots.get(position).filter(|slot| slot.entry != 0) else {
                 break;
-            }
+            };
             let index = slot.entry as usize - 1;
             if slot.hash == hash
                 && found.is_none_or(|best| index < best)
@@ -87,9 +86,14 @@ impl NameIndex {
 
     fn place(&mut self, name: &CStr, index: usize) {
         let hash = hash(name.to_bytes());
-        if let Some(position) = self.probe(hash).find(|&position| self.slots[position].entry == 0) {
-            self.slots[position] = Slot { hash, entry: index as u32 + 1 };
-            self.used += 1;
+        for position in self.probe(hash) {
+            if let Some(slot) = self.slots.get_mut(position)
+                && slot.entry == 0
+            {
+                *slot = Slot { hash, entry: index as u32 + 1 };
+                self.used += 1;
+                return;
+            }
         }
     }
 

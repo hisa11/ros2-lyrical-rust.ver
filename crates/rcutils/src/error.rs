@@ -66,7 +66,7 @@ unsafe fn format_error_string(out: &mut rcutils_error_string_t, state: &rcutils_
         );
         len += part.len();
     }
-    out.str[len] = 0;
+    *out.str.as_mut_ptr().add(len) = 0;
 }
 
 #[unsafe(no_mangle)]

@@ -522,7 +522,10 @@ unsafe fn wait_duration(
                 return Err(ret);
             }
         }
-        let entry = &mut earliest[(*clock).r#type as usize];
+        let Some(entry) = earliest.get_mut((*clock).r#type as usize) else {
+            set_error!(c"timer has a clock of an unknown type");
+            return Err(RCL_RET_ERROR);
+        };
         if next_call_time < entry.0 {
             *entry = (next_call_time, clock);
         }
@@ -640,11 +643,13 @@ pub unsafe extern "C" fn rcl_wait(wait_set: *mut rcl_wait_set_t, timeout: i64) -
     let capacity = set.size_of_guard_conditions + set.size_of_timers;
     let slots = slice((*rmw_guard_conditions).guard_conditions, capacity);
     for (index, _) in timers.iter().enumerate().filter(|(_, timer)| !timer.is_null()) {
-        let slot = slots[set.size_of_guard_conditions + index];
+        let slot = slots.get(set.size_of_guard_conditions + index).copied().unwrap_or(null_mut());
         // rcl_wait_set_clear を挟まずに繰り返し待つと、個数が容量に達することがある。
         let count = (*rmw_guard_conditions).guard_condition_count;
-        if !slot.is_null() && count < capacity {
-            slots[count] = slot;
+        if !slot.is_null()
+            && let Some(free) = slots.get_mut(count)
+        {
+            *free = slot;
             (*rmw_guard_conditions).guard_condition_count = count + 1;
         }
     }

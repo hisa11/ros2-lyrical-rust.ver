@@ -1,0 +1,14 @@
+# 配布用 .so に残る、panic / abort に届く場所。`tools/panic_sites.py --check` がこの一覧に無いものを見つけたら失敗する。
+# 書式: <ファイル> | <ソースの行>  # <使用中に落ちない理由>
+#
+# どれもプロセスで最初の1回だけ通る初期化の中で、届くのはメモリの確保に失敗したときだけ。
+# 使用中に通る経路（publish / take / wait / timer / ログ / action / パラメータ）には1つも残さない。
+crates/rcutils/src/logging.rs | let mut out = Vec::with_capacity(raw.len());  # ログの初期化（書式は最大2047バイト）
+crates/rcutils/src/logging.rs | let format = Arc::new(format_from_env());  # ログの初期化
+crates/rmw_implementation/src/ament_index.rs | return Err(c"Environment variable 'AMENT_PREFIX_PATH' is not set or empty".into());  # RMW を探す間
+crates/rmw_implementation/src/ament_index.rs | names.extend(CString::new(name.into_vec()));  # RMW を探す間
+crates/rmw_implementation/src/ament_index.rs | format!("filesystem error: {what}: ").as_bytes(),  # RMW を探す間
+crates/rmw_implementation/src/ament_index.rs | .concat();  # RMW を探す間
+crates/rmw_implementation/src/ament_index.rs | CString::new(text).unwrap_or_default()  # RMW を探す間
+crates/rmw_implementation/src/library.rs | let loaded = Box::into_raw(Box::new(load_library()?));  # RMW を読み込むとき
+crates/rmw_implementation/src/library.rs | let requested = CStr::from_ptr(requested).to_owned();  # RMW を読み込むとき

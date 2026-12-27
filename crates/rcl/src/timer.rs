@@ -281,7 +281,7 @@ pub unsafe extern "C" fn rcl_timer_call_with_info(
             now
         } else {
             // 1周期以上遅れたので、`now` を過ぎるまで周期の整数倍だけ進める。
-            let periods = 1 + now.wrapping_sub(next) / period;
+            let periods = 1 + now.wrapping_sub(next).checked_div(period).unwrap_or(0);
             next.saturating_add(periods.saturating_mul(period))
         };
     }

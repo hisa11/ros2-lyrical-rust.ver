@@ -60,11 +60,14 @@ pub unsafe extern "C" fn rcutils_sha256_update(
     let ctx = &mut *ctx;
     let mut input = core::slice::from_raw_parts(data, len);
     if ctx.datalen > 0 {
-        let take = input.len().min(64 - ctx.datalen);
-        let (head, rest) = input.split_at(take);
-        ctx.data[ctx.datalen..ctx.datalen + take].copy_from_slice(head);
+        // `datalen` は利用者から見える構造体の中にある。壊れていても外に書かない。
+        let free = ctx.data.get_mut(ctx.datalen..).unwrap_or_default();
+        let take = input.len().min(free.len());
+        for (out, byte) in free.iter_mut().zip(input) {
+            *out = *byte;
+        }
         ctx.datalen += take;
-        input = rest;
+        input = input.get(take..).unwrap_or_default();
         if ctx.datalen < 64 {
             return;
         }
@@ -87,9 +90,11 @@ pub unsafe extern "C" fn rcutils_sha256_final(
     output_hash: *mut u8,
 ) {
     let ctx = &mut *ctx;
-    let used = ctx.datalen;
-    ctx.data[used] = 0x80;
-    ctx.data[used + 1..].fill(0);
+    let used = ctx.datalen.min(63);
+    let mut padding = Some(0x80);
+    for byte in ctx.data.iter_mut().skip(used) {
+        *byte = padding.take().unwrap_or(0);
+    }
     if used >= 56 {
         compress(&mut ctx.state, &ctx.data);
         ctx.data.fill(0);

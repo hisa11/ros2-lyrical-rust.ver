@@ -42,6 +42,8 @@ macro_rules! debug {
 }
 
 mod fork;
+#[cfg(port_init)]
+mod installed;
 #[allow(dead_code)]
 mod util;
 

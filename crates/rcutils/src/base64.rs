@@ -55,7 +55,9 @@ unsafe fn decode(input: &[[u8; 4]], output: &mut [u8]) -> bool {
     let Some((last, body)) = input.split_last() else {
         return true;
     };
-    let (blocks, tail) = output.split_at_mut(body.len() * 3);
+    let Some((blocks, tail)) = output.split_at_mut_checked(body.len() * 3) else {
+        return false;
+    };
     for (chars, out) in body.iter().zip(blocks.as_chunks_mut::<3>().0) {
         match sextets(*chars) {
             Some(octets) => *out = octets,
@@ -75,7 +77,9 @@ unsafe fn decode(input: &[[u8; 4]], output: &mut [u8]) -> bool {
     }
     match sextets(chars) {
         Some(octets) => {
-            tail.copy_from_slice(&octets[..tail.len()]);
+            for (out, octet) in tail.iter_mut().zip(octets) {
+                *out = octet;
+            }
             true
         }
         None => {

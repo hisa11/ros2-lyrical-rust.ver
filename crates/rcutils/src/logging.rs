@@ -106,7 +106,7 @@ impl Levels {
         let mask = entries.len().checked_sub(1)?;
         let mut at = hash & mask;
         loop {
-            let entry = &entries[at];
+            let entry = entries.get(at)?;
             if entry.name.is_null()
                 || (entry.hash == hash && entry.len == name.len()) && {
                     // SAFETY: 空きでない要素の `name` は `len` バイトの複製を指す。
@@ -123,7 +123,7 @@ impl Levels {
     }
 
     fn get(&self, hash: usize, name: &[u8]) -> Option<c_int> {
-        let entry = &self.entries()[self.position(hash, name)?];
+        let entry = self.entries().get(self.position(hash, name)?)?;
         (!entry.name.is_null()).then_some(entry.level)
     }
 
@@ -145,7 +145,7 @@ impl Levels {
         };
         for (i, &byte) in name.iter().enumerate() {
             if byte == b'.' {
-                consider(hash, &name[..i]);
+                consider(hash, name.get(..i).unwrap_or(name));
             }
             hash = djb2_step(hash, byte);
         }
@@ -266,7 +266,7 @@ impl Format {
                 break;
             };
             let close = open + close;
-            let token = &text[open + 1..close];
+            let token = text.get(open + 1..close).unwrap_or_default();
             if let Some((_, part)) = TOKENS.iter().find(|(name, _)| *name == token) {
                 if literal < open {
                     parts.push(Part::Literal { start: literal, end: open });
@@ -831,10 +831,9 @@ unsafe fn store_level(name: *const c_char, level: c_int) -> rcutils_ret_t {
     let ret = loop {
         let mut state = write_state();
         allocator = state.allocator;
-        let existing = state
-            .levels
-            .position(hash, key)
-            .filter(|&at| !state.levels.entries()[at].name.is_null());
+        let existing = state.levels.position(hash, key).filter(|&at| {
+            state.levels.entries().get(at).is_some_and(|entry| !entry.name.is_null())
+        });
         if !state.levels_valid {
             break RCUTILS_RET_LOGGING_SEVERITY_MAP_INVALID;
         } else if let Some(at) = existing {
@@ -969,7 +968,7 @@ impl Record<'_> {
         for part in &format.parts {
             let scratch: TimeText;
             let text = match *part {
-                Part::Literal { start, end } => &format.text[start..end],
+                Part::Literal { start, end } => format.text.get(start..end).unwrap_or_default(),
                 Part::Message => self.message,
                 Part::Name => optional(self.name),
                 Part::Severity => match severity_name(self.severity) {

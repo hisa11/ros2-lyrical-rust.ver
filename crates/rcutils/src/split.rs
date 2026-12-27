@@ -7,11 +7,12 @@ use crate::error::{rcutils_get_error_string, rcutils_reset_error};
 use crate::string_array::{rcutils_string_array_fini, rcutils_string_array_init};
 use crate::util::bytes;
 
-/// 先頭と末尾の区切り文字を1つずつ除いた範囲。`"/"` のように重なる場合は空。
-fn inner_range(str: &[u8], delimiter: u8) -> (usize, usize) {
-    let start = usize::from(str.first() == Some(&delimiter));
-    let end = str.len() - usize::from(str.last() == Some(&delimiter));
-    (start, end.max(start))
+fn strip_first(str: &[u8], delimiter: u8) -> &[u8] {
+    str.strip_prefix(&[delimiter]).unwrap_or(str)
+}
+
+fn strip_last(str: &[u8], delimiter: u8) -> &[u8] {
+    str.strip_suffix(&[delimiter]).unwrap_or(str)
 }
 
 unsafe fn dup(allocator: &rcutils_allocator_t, token: &[u8]) -> *mut c_char {
@@ -33,8 +34,7 @@ pub unsafe extern "C" fn rcutils_split(
     }
     let str = bytes(str);
     let delimiter = delimiter as u8;
-    let (start, end) = inner_range(str, delimiter);
-    let inner = &str[start..end];
+    let inner = strip_last(strip_first(str, delimiter), delimiter);
 
     let upper_bound = 1 + inner.iter().filter(|&&c| c == delimiter).count();
     let ret = rcutils_string_array_init(string_array, upper_bound, &allocator);
@@ -77,16 +77,12 @@ pub unsafe extern "C" fn rcutils_split_last(
     }
     let str = bytes(str);
     let delimiter = delimiter as u8;
-    let (start, end) = inner_range(str, delimiter);
-
-    let (first, second) = match str[start..end].iter().rposition(|&c| c == delimiter) {
+    let tail = strip_first(str, delimiter);
+    let mut parts = strip_last(tail, delimiter).rsplitn(2, |&c| c == delimiter);
+    let (first, second) = match (parts.next(), parts.next()) {
+        (Some(second), Some(first)) => (strip_last(first, delimiter), Some(second)),
         // 区切りが末尾にしか無いとき、その文字は残る（upstreamと同じ）。
-        None => (&str[start..], None),
-        Some(at) => {
-            let at = start + at;
-            let doubled = at > start && str[at - 1] == delimiter;
-            (&str[start..at - usize::from(doubled)], Some(&str[at + 1..end]))
-        }
+        _ => (tail, None),
     };
 
     let count = 1 + usize::from(second.is_some());

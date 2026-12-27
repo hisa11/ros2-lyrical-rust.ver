@@ -1,23 +1,36 @@
-"""ros2-abi のソースから構造体定義を拾い、レイアウトをCの静的アサートとして出すプログラムを作る。"""
+"""ros2-abi のソースから構造体定義を拾い、レイアウトをCの静的アサートとして出すプログラムを作る。
+
+--installed <出力先>: インストール済みのヘッダにある構造体だけを調べる（上流のソースが要らない）。
+"""
+import os
 import pathlib
 import re
 import sys
 
-ABI = pathlib.Path("crates/ros2-abi/src")
-OUT = pathlib.Path("target/layout")
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+ABI = ROOT / "crates/ros2-abi/src"
+INSTALLED = sys.argv[1:2] == ["--installed"]
+OUT = pathlib.Path(sys.argv[2]) if INSTALLED else ROOT / "target/layout"
 STRUCT = re.compile(
     r"((?:^[ \t]*(?:///|//|#\[)[^\n]*\n)*)^pub (struct|union) (\w+)(?:<[^>]*>)? \{\n(.*?)^\}", re.M | re.S
 )
 
-modules = sys.argv[1:] or sorted(p.stem for p in ABI.glob("*.rs") if p.stem != "lib")
+modules = [] if INSTALLED else sys.argv[1:]
+modules = modules or sorted(p.stem for p in ABI.glob("*.rs") if p.stem != "lib")
+if INSTALLED:
+    modules.remove("rcl_impl")
 headers, include_dirs, body = [], [], []
 for module in modules:
     source = (ABI / f"{module}.rs").read_text()
     for line in re.findall(r"^//! c-headers: (.*)$", source, re.M):
-        headers += [h for h in line.split() if h not in headers]
-    include_dirs += re.findall(r"^//! c-include: (.*)$", source, re.M)
+        # "./" で始まるのは、上流のソースにしか無い非公開のヘッダ
+        headers += [h for h in line.split() if h not in headers and not (INSTALLED and h.startswith("./"))]
+    if not INSTALLED:
+        include_dirs += re.findall(r"^//! c-include: (.*)$", source, re.M)
     for attributes, _, name, fields in STRUCT.findall(source):
         if "repr(C" not in attributes or "c-name: none" in attributes:
+            continue
+        if INSTALLED and name.endswith("_impl_t"):
             continue
         # Cの名前がtypedefでないときは `/// c-name: struct foo_s` と書く。
         alias = re.search(r"c-name: (.+)", attributes)
@@ -46,7 +59,7 @@ if not body:
 (OUT / "src").mkdir(parents=True, exist_ok=True)
 (OUT / "Cargo.toml").write_text(
     '[package]\nname = "layout"\nversion = "0.0.0"\nedition = "2024"\n\n'
-    '[dependencies]\nros2-abi = { path = "../../crates/ros2-abi" }\n\n[workspace]\n'
+    f'[dependencies]\nros2-abi = {{ path = "{os.path.relpath(ROOT, OUT.resolve())}/crates/ros2-abi" }}\n\n[workspace]\n'
 )
 (OUT / "include-dirs").write_text("".join(f"-I/ws/{d} " for d in include_dirs))
 includes = "\n".join(f'    println!("#include <{h}>");' for h in ["stddef.h", *headers])

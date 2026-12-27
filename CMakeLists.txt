@@ -10,17 +10,16 @@ list(REMOVE_ITEM crates ros2-abi)
 set(LIBRARIES "${crates}" CACHE STRING "Rust版に置き換えるライブラリ")
 
 set(target_dir "${CMAKE_CURRENT_BINARY_DIR}/cargo")
-set(select "")
 foreach(library IN LISTS LIBRARIES)
-  list(APPEND select -p ${library})
   install(FILES "${target_dir}/release/lib${library}.so" DESTINATION lib)
 endforeach()
+# 毎回走らせる。apt で ROS 2 が更新されたあとのビルドで、新しい版に合わせ直して食い違いを調べるため。
 add_custom_target(libraries ALL
-  COMMAND "${CMAKE_COMMAND}" -E env "CARGO_TARGET_DIR=${target_dir}"
-    "${CARGO}" build --release --locked ${select}
-  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/tools/build_checked.sh" "${CARGO}" "${target_dir}" ${LIBRARIES}
   USES_TERMINAL VERBATIM)
 
 # colcon を使わずに install した場合も、setup.bash が lib を LD_LIBRARY_PATH に加えるようにする。
 ament_environment_hooks("${ament_cmake_package_templates_ENVIRONMENT_HOOK_LIBRARY_PATH}")
+ament_environment_hooks("${CMAKE_CURRENT_SOURCE_DIR}/env-hooks/bind_now.sh.in")
+ament_environment_hooks("${CMAKE_CURRENT_SOURCE_DIR}/env-hooks/bind_now.dsv.in")
 ament_package()

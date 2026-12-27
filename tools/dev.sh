@@ -40,6 +40,8 @@ build() {
       mkdir -p "$2/lib"
       for so in "$1"/release/$wanted; do install -m 644 "$so" "$2/lib/"; done
     }
+    # 起動時の版の照合に使う（crates/rcl/src/installed.rs）
+    export ROS2_CORE_RUST_BUILT_FOR=$(python3 -I tools/installed_versions.py)
     CARGO_TARGET_DIR=/ws/target/cargo cargo build -q --release "${select[@]}"
     place target/cargo target/overlay
     # 上流のテストは mimick でPLTを差し替えて libc を偽装する。full RELRO だとRustはGOTを直接読むため、

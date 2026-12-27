@@ -388,7 +388,7 @@ unsafe fn validate_absolute_name(path: &mut [u8]) -> rcutils_ret_t {
     }
     let mut start = 0;
     while start < last {
-        let end = (start + 1..=last).find(|&at| path[at] == b'/').unwrap_or(last);
+        let end = (start + 1..=last).find(|&at| path.get(at) == Some(&b'/')).unwrap_or(last);
         if end == start + 1 {
             set_error_fmt!(
                 c"%.*s contains repeated forward slash",
@@ -397,11 +397,13 @@ unsafe fn validate_absolute_name(path: &mut [u8]) -> rcutils_ret_t {
             );
             return RCUTILS_RET_INVALID_ARGUMENT;
         }
-        let element = &path[start..end];
+        let element = path.get(start..end).unwrap_or_default();
         if element != b"/**" && element != b"/*" {
-            path[end] = 0;
-            let ret = validate_namespace(path[start..].as_ptr().cast());
-            path[end] = b'/';
+            // `end` の '/' を一時的に終端に置き換えて、`start` からの1要素だけを渡す。
+            let element = path.as_mut_ptr().add(start);
+            *element.add(end - start) = 0;
+            let ret = validate_namespace(element.cast());
+            *element.add(end - start) = b'/';
             if ret != RCUTILS_RET_OK {
                 return ret;
             }

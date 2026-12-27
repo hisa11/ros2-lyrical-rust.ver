@@ -6,6 +6,8 @@ use ros2_abi::{
     can_return_with, check_allocator, check_arg, check_null_msg, set_error, set_error_fmt,
 };
 
+use crate::types::{Description, goal_event_descriptions, goal_state_descriptions};
+
 hidden!(rcl_action_goal_handle_set_goal_terminal_timestamp);
 
 /// `rcl_action_goal_handle_impl_t` の中身。上流でも `goal_handle.c` の外からは見えない。
@@ -83,11 +85,13 @@ pub unsafe extern "C" fn rcl_action_update_goal_state(
     let state = &raw mut (*goal(goal_handle)).state;
     let new_state = rcl_action_transition_goal_state(*state, goal_event);
     if new_state == GOAL_STATE_UNKNOWN {
-        let event = goal_event_descriptions.get(goal_event as usize);
+        let describe = |names: &[Description], at: usize| {
+            names.get(at).map_or(c"UNKNOWN".as_ptr(), Description::as_ptr)
+        };
         set_error_fmt!(
             c"goal_handle attempted invalid transition from state %s with event %s",
-            goal_state_descriptions[*state as usize],
-            event.map_or(c"UNKNOWN".as_ptr(), |event| *event),
+            describe(&goal_state_descriptions, *state as usize),
+            describe(&goal_event_descriptions, goal_event as usize),
         );
         return RCL_RET_ACTION_GOAL_EVENT_INVALID;
     }

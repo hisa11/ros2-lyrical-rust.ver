@@ -583,8 +583,13 @@ unsafe fn goal_id_strings(
         return None;
     };
     for index in 0..UUID_SIZE {
-        let mut text = DecimalByte::default();
-        write!(&mut text[..], "{}", *goal_id.add(index)).ok()?;
+        let byte = *goal_id.add(index);
+        let digit = |value: u8| b'0' + value % 10;
+        let text = match byte {
+            0..10 => [digit(byte), 0, 0, 0],
+            10..100 => [digit(byte / 10), digit(byte), 0, 0],
+            100.. => [digit(byte / 100), digit(byte / 10), digit(byte), 0],
+        };
         strings.pointer.add(index).write(text);
     }
     Some(strings)
