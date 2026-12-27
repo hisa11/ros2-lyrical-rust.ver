@@ -84,7 +84,7 @@
 | 試験 | C版 | Rust版 |
 |---|---|---|
 | 9ライブラリ自身の確保を、1回ずつ順に失敗させる（C版 5626通り、Rust版 5426通り、`stability/nomem.py core`） | 異常終了2 | 異常終了0 |
-| プロセスで最初の1回の操作だけを狙って失敗させる（`nomem.py first`） | <<FIRST_C>> | <<FIRST_R>> |
+| プロセスで最初の1回の操作だけを狙って失敗させる。C版 5691通り、Rust版 5496通り（`nomem.py first`） | 異常終了1 | 異常終了0 |
 | rclcpp・RMW を含む全部の確保を失敗させる（約220通り、`nomem.py any`） | 異常終了3 | 異常終了1 |
 | 動作中に6秒間、新しいメモリを一切取れなくする（`stability/exhaust.sh`）：Fast DDS | 8回中8回、復帰して続行 | 8回中8回、復帰して続行 |
 | 同：Cyclone DDS | 64回中21回、`libddsc` の中で abort | 64回中31回、同じ `libddsc` の中で abort |
