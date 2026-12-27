@@ -65,9 +65,7 @@ fn main() {
     let only = std::env::var("PORT_ONLY").ok();
     for module in MODULES {
         println!("cargo::rustc-check-cfg=cfg(port_{module})");
-        let selected = only
-            .as_ref()
-            .is_none_or(|only| only.split(' ').any(|name| name == *module));
+        let selected = only.as_ref().is_none_or(|only| only.split(' ').any(|name| name == *module));
         if selected && Path::new(&format!("src/{module}.rs")).exists() {
             println!("cargo::rustc-cfg=port_{module}");
         }

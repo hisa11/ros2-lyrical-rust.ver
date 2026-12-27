@@ -101,6 +101,7 @@ unsafe fn resolve_name(request: &Request, output_topic_name: *mut *mut c_char) -
             ret = RCL_RET_ERROR;
         } else {
             log!(
+                rcl_resolve_name,
                 RCUTILS_LOG_SEVERITY_ERROR,
                 c"failed to fini string_map (%d) during error handling: %s",
                 map_ret,

@@ -97,7 +97,11 @@ unsafe fn rcl_lifecycle_com_interface_publisher_fini(
     lifecycle_msgs__msg__TransitionEvent__fini(&raw mut (*com_interface).msg);
     let ret = rcl_publisher_fini(&raw mut (*com_interface).pub_transition_event, node_handle);
     if ret != RCL_RET_OK {
-        log!(RCUTILS_LOG_SEVERITY_ERROR, c"Failed to destroy transition_event publisher");
+        log!(
+            rcl_lifecycle_com_interface_publisher_fini,
+            RCUTILS_LOG_SEVERITY_ERROR,
+            c"Failed to destroy transition_event publisher"
+        );
     }
     ret
 }
@@ -164,7 +168,12 @@ unsafe fn rcl_lifecycle_com_interface_services_fini(
     let mut result = RCL_RET_OK;
     for (service, name) in services {
         if rcl_service_fini(service, node_handle) != RCL_RET_OK {
-            log!(RCUTILS_LOG_SEVERITY_ERROR, c"Failed to destroy %s service", name.as_ptr());
+            log!(
+                rcl_lifecycle_com_interface_services_fini,
+                RCUTILS_LOG_SEVERITY_ERROR,
+                c"Failed to destroy %s service",
+                name.as_ptr()
+            );
             result = RCL_RET_ERROR;
         }
     }

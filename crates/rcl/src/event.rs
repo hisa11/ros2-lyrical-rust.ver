@@ -46,8 +46,7 @@ unsafe fn init(
         allocator.alloc(size_of::<rcl_event_impl_t>()).cast();
     (*event).r#impl = implementation;
     check_null_msg!(implementation, c"allocating memory failed", RCL_RET_BAD_ALLOC);
-    implementation
-        .write(rcl_event_impl_t { rmw_handle: rmw_event_t::ZERO, allocator: *allocator });
+    implementation.write(rcl_event_impl_t { rmw_handle: rmw_event_t::ZERO, allocator: *allocator });
     let ret = init_rmw(&raw mut (*implementation).rmw_handle, rmw_event_type);
     if ret != RMW_RET_OK {
         allocator.free(implementation.cast());
@@ -116,17 +115,17 @@ pub unsafe extern "C" fn rcl_take_event(
         return rcl_convert_rmw_ret_to_rcl_ret(ret);
     }
     if !taken {
-        debug!(c"take_event request complete, unable to take event");
+        debug!(rcl_take_event, c"take_event request complete, unable to take event");
         return RCL_RET_EVENT_TAKE_FAILED;
     }
-    debug!(c"take_event request success");
+    debug!(rcl_take_event, c"take_event request success");
     RCL_RET_OK
 }
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rcl_event_fini(event: *mut rcl_event_t) -> rcl_ret_t {
     check_arg!(event, RCL_RET_EVENT_INVALID);
-    debug!(c"Finalizing event");
+    debug!(rcl_event_fini, c"Finalizing event");
     let mut result = RCL_RET_OK;
     let implementation = (*event).r#impl;
     if !implementation.is_null() {
@@ -139,7 +138,7 @@ pub unsafe extern "C" fn rcl_event_fini(event: *mut rcl_event_t) -> rcl_ret_t {
         allocator.free(implementation.cast());
         (*event).r#impl = null_mut();
     }
-    debug!(c"Event finalized");
+    debug!(rcl_event_fini, c"Event finalized");
     result
 }
 

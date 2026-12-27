@@ -36,7 +36,7 @@ pub unsafe extern "C" fn rcl_init(
     check_allocator!(&allocator, RCL_RET_INVALID_ARGUMENT);
     check_arg!(context, RCL_RET_INVALID_ARGUMENT);
     autoinit_logging(allocator);
-    debug!(c"Initializing ROS client library, for context at address: %p", context);
+    debug!(rcl_init, c"Initializing ROS client library, for context at address: %p", context);
 
     if !(*context).r#impl.is_null() {
         set_error!(c"rcl_init called on an already initialized context");
@@ -84,7 +84,7 @@ unsafe fn initialize(
 
     let ret = rcl_parse_arguments(argc, argv, allocator, &raw mut (*context).global_arguments);
     if ret != RCL_RET_OK {
-        log!(RCUTILS_LOG_SEVERITY_ERROR, c"Failed to parse global arguments");
+        log!(rcl_init, RCUTILS_LOG_SEVERITY_ERROR, c"Failed to parse global arguments");
         return Err(ret);
     }
 
@@ -169,7 +169,7 @@ unsafe fn set_discovery_options(
         check(rcl_get_discovery_static_peers(discovery, &mut allocator))?;
     }
     if (*discovery).static_peers_count > 0 && off {
-        log!(
+        log!(rcl_init,
             RCUTILS_LOG_SEVERITY_WARN,
             c"Note: ROS_AUTOMATIC_DISCOVERY_RANGE is set to OFF, but found static peers in ROS_STATIC_PEERS. ROS_STATIC_PEERS will be ignored."
         );
@@ -180,11 +180,11 @@ unsafe fn set_discovery_options(
     if range_name.is_null() {
         range_name = c"not recognized".as_ptr();
     }
-    debug!(c"Automatic discovery range is %s (%d)", range_name, range);
-    debug!(c"Static peers count is %lu", (*discovery).static_peers_count);
+    debug!(rcl_init, c"Automatic discovery range is %s (%d)", range_name, range);
+    debug!(rcl_init, c"Static peers count is %lu", (*discovery).static_peers_count);
     for i in 0..(*discovery).static_peers_count {
         let peer = (*discovery).static_peers.add(i);
-        debug!(c"\t%s", (&raw const (*peer).peer_address).cast::<c_char>());
+        debug!(rcl_init, c"\t%s", (&raw const (*peer).peer_address).cast::<c_char>());
     }
     Ok(())
 }
@@ -223,7 +223,7 @@ unsafe fn set_enclave(
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rcl_shutdown(context: *mut rcl_context_t) -> rcl_ret_t {
-    debug!(c"Shutting down ROS client library, for context at address: %p", context);
+    debug!(rcl_shutdown, c"Shutting down ROS client library, for context at address: %p", context);
     check_arg!(context, RCL_RET_INVALID_ARGUMENT);
     let implementation = (*context).r#impl;
     check_null_msg!(implementation, c"context is zero-initialized", RCL_RET_INVALID_ARGUMENT);

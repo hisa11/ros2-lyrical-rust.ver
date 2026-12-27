@@ -34,7 +34,7 @@ pub unsafe extern "C" fn rcl_wait_set_init(
     context: *mut rcl_context_t,
     allocator: rcl_allocator_t,
 ) -> rcl_ret_t {
-    debug!(
+    debug!(rcl_wait_set_init,
         c"Initializing wait set with '%zu' subscriptions, '%zu' guard conditions, '%zu' timers, '%zu' clients, '%zu' services",
         number_of_subscriptions,
         number_of_guard_conditions,
@@ -175,8 +175,13 @@ pub unsafe extern "C" fn rcl_wait_set_add_subscription(
     index: *mut usize,
 ) -> rcl_ret_t {
     let current = add!(
-        wait_set, subscription, index, c"subscriptions set is full",
-        subscriptions, size_of_subscriptions, subscription_index
+        wait_set,
+        subscription,
+        index,
+        c"subscriptions set is full",
+        subscriptions,
+        size_of_subscriptions,
+        subscription_index
     );
     let rmw = &raw mut (*(*wait_set).r#impl).rmw_subscriptions;
     add_rmw!((*rmw).subscribers, current, rcl_subscription_get_rmw_handle(subscription));
@@ -191,8 +196,13 @@ pub unsafe extern "C" fn rcl_wait_set_add_guard_condition(
     index: *mut usize,
 ) -> rcl_ret_t {
     let current = add!(
-        wait_set, guard_condition, index, c"guard_conditions set is full",
-        guard_conditions, size_of_guard_conditions, guard_condition_index
+        wait_set,
+        guard_condition,
+        index,
+        c"guard_conditions set is full",
+        guard_conditions,
+        size_of_guard_conditions,
+        guard_condition_index
     );
     let rmw = &raw mut (*(*wait_set).r#impl).rmw_guard_conditions;
     let handle = rcl_guard_condition_get_rmw_handle(guard_condition);
@@ -209,9 +219,8 @@ pub unsafe extern "C" fn rcl_wait_set_add_timer(
     timer: *const rcl_timer_t,
     index: *mut usize,
 ) -> rcl_ret_t {
-    let current = add!(
-        wait_set, timer, index, c"timers set is full", timers, size_of_timers, timer_index
-    );
+    let current =
+        add!(wait_set, timer, index, c"timers set is full", timers, size_of_timers, timer_index);
     let guard_condition = rcl_timer_get_guard_condition(timer);
     if !guard_condition.is_null() {
         let rmw = &raw mut (*(*wait_set).r#impl).rmw_guard_conditions;
@@ -229,7 +238,13 @@ pub unsafe extern "C" fn rcl_wait_set_add_client(
     index: *mut usize,
 ) -> rcl_ret_t {
     let current = add!(
-        wait_set, client, index, c"clients set is full", clients, size_of_clients, client_index
+        wait_set,
+        client,
+        index,
+        c"clients set is full",
+        clients,
+        size_of_clients,
+        client_index
     );
     let rmw = &raw mut (*(*wait_set).r#impl).rmw_clients;
     add_rmw!((*rmw).clients, current, rcl_client_get_rmw_handle(client));
@@ -244,7 +259,13 @@ pub unsafe extern "C" fn rcl_wait_set_add_service(
     index: *mut usize,
 ) -> rcl_ret_t {
     let current = add!(
-        wait_set, service, index, c"services set is full", services, size_of_services, service_index
+        wait_set,
+        service,
+        index,
+        c"services set is full",
+        services,
+        size_of_services,
+        service_index
     );
     let rmw = &raw mut (*(*wait_set).r#impl).rmw_services;
     add_rmw!((*rmw).services, current, rcl_service_get_rmw_handle(service));
@@ -259,9 +280,8 @@ pub unsafe extern "C" fn rcl_wait_set_add_event(
     event: *const rcl_event_t,
     index: *mut usize,
 ) -> rcl_ret_t {
-    let current = add!(
-        wait_set, event, index, c"events set is full", events, size_of_events, event_index
-    );
+    let current =
+        add!(wait_set, event, index, c"events set is full", events, size_of_events, event_index);
     let rmw = &raw mut (*(*wait_set).r#impl).rmw_events;
     let handle = rcl_event_get_rmw_handle(event);
     if handle.is_null() {
@@ -367,8 +387,12 @@ pub unsafe extern "C" fn rcl_wait_set_resize(
         }};
     }
     resize_pair!(
-        subscriptions, size_of_subscriptions, subscription_index,
-        rmw_subscriptions.subscribers, subscriber_count, subscriptions_size
+        subscriptions,
+        size_of_subscriptions,
+        subscription_index,
+        rmw_subscriptions.subscribers,
+        subscriber_count,
+        subscriptions_size
     );
 
     // rmw 側の guard condition は、タイマーが持つ分を足した長さ。
@@ -377,8 +401,7 @@ pub unsafe extern "C" fn rcl_wait_set_resize(
     (*implementation).guard_condition_index = 0;
     (*implementation).timer_index = 0;
     (*implementation).rmw_guard_conditions.guard_condition_count = 0;
-    let guard_conditions =
-        (&raw mut (*wait_set).guard_conditions).cast::<*mut *mut c_void>();
+    let guard_conditions = (&raw mut (*wait_set).guard_conditions).cast::<*mut *mut c_void>();
     let timers = (&raw mut (*wait_set).timers).cast::<*mut *mut c_void>();
     if !resize(&allocator, guard_conditions, guard_conditions_size) {
         return RCL_RET_BAD_ALLOC;
@@ -401,17 +424,22 @@ pub unsafe extern "C" fn rcl_wait_set_resize(
     (*wait_set).size_of_timers = timers_size;
 
     resize_pair!(
-        clients, size_of_clients, client_index,
-        rmw_clients.clients, client_count, clients_size
+        clients,
+        size_of_clients,
+        client_index,
+        rmw_clients.clients,
+        client_count,
+        clients_size
     );
     resize_pair!(
-        services, size_of_services, service_index,
-        rmw_services.services, service_count, services_size
+        services,
+        size_of_services,
+        service_index,
+        rmw_services.services,
+        service_count,
+        services_size
     );
-    resize_pair!(
-        events, size_of_events, event_index,
-        rmw_events.events, event_count, events_size
-    );
+    resize_pair!(events, size_of_events, event_index, rmw_events.events, event_count, events_size);
     RCL_RET_OK
 }
 
@@ -420,11 +448,18 @@ unsafe fn slice<'a, T>(data: *mut T, length: usize) -> &'a mut [T] {
     if length == 0 { &mut [] } else { from_raw_parts_mut(data, length) }
 }
 
-/// 同じエンティティが2回入っていないか調べる。`mark` は今回の番号を書き、既に書かれていたら true を返す。
-unsafe fn has_duplicate<T>(entities: &[*const T], mark: impl Fn(*const T) -> bool) -> bool {
-    entities.iter().enumerate().any(|(index, &entity)| {
+/// 同じエンティティが2回入っていないか、`impl` で比べる（外側の構造体は利用者が写せる）。
+/// `mark` は今回の番号を書き、既に書かれていたら true を返す。
+unsafe fn has_duplicate<T, I>(
+    entities: &[*const T],
+    implementation: impl Fn(*const T) -> *mut I,
+    mark: impl Fn(*mut I) -> bool,
+) -> bool {
+    let implementations =
+        || entities.iter().filter(|entity| !entity.is_null()).map(|&entity| implementation(entity));
+    implementations().enumerate().any(|(index, current)| {
         // 番号は一巡しうるので、当たったときだけ実際に探して確かめる。
-        !entity.is_null() && mark(entity) && entities[..index].contains(&entity)
+        mark(current) && implementations().take(index).any(|earlier| earlier == current)
     })
 }
 
@@ -560,9 +595,11 @@ pub unsafe extern "C" fn rcl_wait(wait_set: *mut rcl_wait_set_t, timeout: i64) -
     let wait = WAITS.fetch_add(1, Ordering::Relaxed);
     macro_rules! check_duplicate {
         ($entities:ident, $size:ident, $message:expr) => {
-            if has_duplicate(slice(set.$entities, set.$size), |entity| {
-                (*(*entity).r#impl).wait_mark.mark(wait)
-            }) {
+            if has_duplicate(
+                slice(set.$entities, set.$size),
+                |entity| (*entity).r#impl,
+                |implementation| (*implementation).wait_mark.mark(wait),
+            ) {
                 const MESSAGE: &CStr = $message;
                 set_error!(MESSAGE);
                 return RCL_RET_WAIT_SET_INVALID;
@@ -570,23 +607,28 @@ pub unsafe extern "C" fn rcl_wait(wait_set: *mut rcl_wait_set_t, timeout: i64) -
         };
     }
     check_duplicate!(
-        clients, size_of_clients,
+        clients,
+        size_of_clients,
         c"Entitiy of type client added multiple times to waitset."
     );
     check_duplicate!(
-        guard_conditions, size_of_guard_conditions,
+        guard_conditions,
+        size_of_guard_conditions,
         c"Entitiy of type guard_condition added multiple times to waitset."
     );
     check_duplicate!(
-        services, size_of_services,
+        services,
+        size_of_services,
         c"Entitiy of type service added multiple times to waitset."
     );
     check_duplicate!(
-        subscriptions, size_of_subscriptions,
+        subscriptions,
+        size_of_subscriptions,
         c"Entitiy of type subscription added multiple times to waitset."
     );
     check_duplicate!(
-        timers, size_of_timers,
+        timers,
+        size_of_timers,
         c"Entitiy of type timer added multiple times to waitset."
     );
 

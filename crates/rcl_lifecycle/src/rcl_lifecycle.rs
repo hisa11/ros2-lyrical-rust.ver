@@ -298,6 +298,7 @@ pub unsafe extern "C" fn rcl_lifecycle_get_transition_by_id(
     let transition = find_transition(state, |transition| (*transition).id == c_uint::from(id));
     if transition.is_null() {
         log!(
+            rcl_lifecycle_get_transition_by_id,
             RCUTILS_LOG_SEVERITY_WARN,
             c"No transition matching %d found for current state %s",
             c_int::from(id),
@@ -319,6 +320,7 @@ pub unsafe extern "C" fn rcl_lifecycle_get_transition_by_label(
     });
     if transition.is_null() {
         log!(
+            rcl_lifecycle_get_transition_by_label,
             RCUTILS_LOG_SEVERITY_WARN,
             c"No transition matching %s found for current state %s",
             label,
@@ -400,6 +402,7 @@ pub unsafe extern "C" fn rcl_print_state_machine(
     for i in 0..(*map).states_size as usize {
         let state = (*map).states.add(i);
         log!(
+            rcl_print_state_machine,
             RCUTILS_LOG_SEVERITY_INFO,
             c"Primary State: %s(%u)\n# of valid transitions: %u",
             (*state).label,
@@ -408,6 +411,7 @@ pub unsafe extern "C" fn rcl_print_state_machine(
         );
         for j in 0..(*state).valid_transition_size as usize {
             log!(
+                rcl_print_state_machine,
                 RCUTILS_LOG_SEVERITY_INFO,
                 c"\tNode %s: Transition: %s",
                 (*state).label,
@@ -423,6 +427,7 @@ pub unsafe extern "C" fn rcl_print_transition_map(
 ) {
     check_null_msg!(transition_map, c"transition map is null.", ());
     log!(
+        rcl_print_transition_map,
         RCUTILS_LOG_SEVERITY_INFO,
         c"Transition Map contains %u transitions: ",
         (*transition_map).transitions_size
@@ -433,6 +438,7 @@ pub unsafe extern "C" fn rcl_print_transition_map(
     for i in 0..(*transition_map).transitions_size as usize {
         let transition = (*transition_map).transitions.add(i);
         log!(
+            rcl_print_transition_map,
             RCUTILS_LOG_SEVERITY_INFO,
             c"\tTransition: %s (ID: %u) -> Start State: %s -> Goal State: %s",
             (*transition).label,

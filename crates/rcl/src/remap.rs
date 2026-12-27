@@ -156,14 +156,12 @@ pub unsafe extern "C" fn rcl_remap_name(
     }
     *output_name = null_mut();
 
-    let query =
-        Query { type_bitmask, name, node_name, node_namespace, substitutions, allocator };
+    let query = Query { type_bitmask, name, node_name, node_namespace, substitutions, allocator };
     for arguments in scopes {
         if arguments.is_null() {
             continue;
         }
-        let rule = match query.first_match((*arguments).remap_rules, (*arguments).num_remap_rules)
-        {
+        let rule = match query.first_match((*arguments).remap_rules, (*arguments).num_remap_rules) {
             Ok(Some(rule)) => rule,
             Ok(None) => continue,
             Err(ret) => return ret,

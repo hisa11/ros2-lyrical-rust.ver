@@ -3,7 +3,9 @@ use core::ffi::{c_char, c_int};
 use core::ptr::null_mut;
 use ros2_abi::rcl_yaml_param_parser::*;
 use ros2_abi::rcutils::*;
-use ros2_abi::{check_allocator, check_arg, check_null_msg, set_error, set_error_fmt, write_stderr};
+use ros2_abi::{
+    check_allocator, check_arg, check_null_msg, set_error, set_error_fmt, write_stderr,
+};
 
 use crate::libyaml::*;
 use crate::namespace::namespace_tracker_t;

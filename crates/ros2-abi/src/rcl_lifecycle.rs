@@ -176,8 +176,7 @@ unsafe extern "C" {
         transition: *mut rcl_lifecycle_transition_t,
         allocator: *const rcl_allocator_t,
     ) -> rcl_ret_t;
-    pub fn rcl_lifecycle_get_default_state_machine_options()
-    -> rcl_lifecycle_state_machine_options_t;
+    pub fn rcl_lifecycle_get_default_state_machine_options() -> rcl_lifecycle_state_machine_options_t;
     pub fn rcl_lifecycle_get_zero_initialized_state_machine() -> rcl_lifecycle_state_machine_t;
     pub fn rcl_lifecycle_state_machine_init(
         state_machine: *mut rcl_lifecycle_state_machine_t,

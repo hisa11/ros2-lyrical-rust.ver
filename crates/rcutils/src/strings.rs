@@ -102,7 +102,9 @@ pub unsafe extern "C" fn rcutils_join(
     let items = core::slice::from_raw_parts((*string_array).data, count);
     let separator = bytes(separator);
     // 要素のnullは空文字列として扱う。
-    let text = |item: &*mut c_char| if item.is_null() { &[][..] } else { bytes(*item) };
+    let text = |item: &*mut c_char| {
+        if item.is_null() { &[][..] } else { bytes(*item) }
+    };
 
     let total: usize =
         separator.len() * (count - 1) + items.iter().map(|item| text(item).len()).sum::<usize>();

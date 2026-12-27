@@ -19,7 +19,7 @@ pub unsafe extern "C" fn rcl_get_security_options_from_environment(
     if ret != RCL_RET_OK {
         return ret;
     }
-    debug!(c"Using security: %s", yes_no(use_security));
+    debug!(rcl_get_security_options_from_environment, c"Using security: %s", yes_no(use_security));
     if !use_security {
         (*security_options).enforce_security = RMW_SECURITY_ENFORCEMENT_PERMISSIVE;
         return RCL_RET_OK;
@@ -31,7 +31,12 @@ pub unsafe extern "C" fn rcl_get_security_options_from_environment(
     }
     let secure_root = rcl_get_secure_root(name, allocator);
     if !secure_root.is_null() {
-        log!(RCUTILS_LOG_SEVERITY_INFO, c"Found security directory: %s", secure_root);
+        log!(
+            rcl_get_security_options_from_environment,
+            RCUTILS_LOG_SEVERITY_INFO,
+            c"Found security directory: %s",
+            secure_root
+        );
         (*security_options).security_root_path = secure_root;
     } else if (*security_options).enforce_security == RMW_SECURITY_ENFORCEMENT_ENFORCE {
         return RCL_RET_ERROR;
@@ -85,7 +90,9 @@ unsafe fn exact_match_lookup(
 ) -> *mut c_char {
     let name = CStr::from_ptr(name).to_bytes_with_nul();
     // 空の名前だと、上流は終端の次から読む。ルートのエンクレーブを渡してしまわないよう、見つからない扱いにする。
-    let [_, relative @ ..] = name else { return null_mut() };
+    let [_, relative @ ..] = name else {
+        return null_mut();
+    };
     if relative.is_empty() {
         return null_mut();
     }

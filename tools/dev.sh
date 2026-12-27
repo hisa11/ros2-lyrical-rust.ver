@@ -15,7 +15,8 @@ up() {
   docker image inspect "$IMAGE" >/dev/null 2>&1 || docker build --network host -t "$IMAGE" -f docker/Dockerfile.dev docker
   if ! docker inspect "$NAME" >/dev/null 2>&1; then
     # Rust のツールチェーンはホストの rustup を共有する（1.99 以上が必要。Ubuntu 26.04 の apt は 1.97 まで）。
-    docker run -d --name "$NAME" --network host --cap-add SYS_PTRACE \
+    # Fast DDS は共有メモリを使う。既定の 64MB では、落ちるテストの残骸ですぐ埋まる。
+    docker run -d --name "$NAME" --network host --cap-add SYS_PTRACE --shm-size 1g \
       -v "$ROOT:/ws" -v "$HOME/.rustup:/root/.rustup:ro" -v "$HOME/.cargo:/root/.cargo" \
       -w /ws "$IMAGE" sleep infinity >/dev/null
   fi

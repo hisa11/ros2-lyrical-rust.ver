@@ -25,8 +25,9 @@ pub fn resources_by_name(resource_type: &str) -> Result<BTreeSet<CString>, CStri
         if status(&index)?.is_none() {
             continue;
         }
-        let entries = fs::read_dir(&index)
-            .map_err(|e| filesystem_error("directory iterator cannot open directory", &e, &index))?;
+        let entries = fs::read_dir(&index).map_err(|e| {
+            filesystem_error("directory iterator cannot open directory", &e, &index)
+        })?;
         for entry in entries {
             let entry = entry
                 .map_err(|e| filesystem_error("directory iterator cannot advance", &e, &index))?;

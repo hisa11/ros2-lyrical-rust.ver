@@ -848,8 +848,7 @@ unsafe extern "C" {
         size: usize,
         allocator: *mut rcutils_allocator_t,
     ) -> rmw_ret_t;
-    pub fn rmw_message_info_sequence_fini(sequence: *mut rmw_message_info_sequence_t)
-    -> rmw_ret_t;
+    pub fn rmw_message_info_sequence_fini(sequence: *mut rmw_message_info_sequence_t) -> rmw_ret_t;
 
     // rmw/names_and_types.h
     pub fn rmw_get_zero_initialized_names_and_types() -> rmw_names_and_types_t;
@@ -900,14 +899,12 @@ unsafe extern "C" {
     pub fn rmw_qos_durability_policy_to_str(value: rmw_qos_durability_policy_t) -> *const c_char;
     pub fn rmw_qos_history_policy_to_str(value: rmw_qos_history_policy_t) -> *const c_char;
     pub fn rmw_qos_liveliness_policy_to_str(value: rmw_qos_liveliness_policy_t) -> *const c_char;
-    pub fn rmw_qos_reliability_policy_to_str(value: rmw_qos_reliability_policy_t)
-    -> *const c_char;
+    pub fn rmw_qos_reliability_policy_to_str(value: rmw_qos_reliability_policy_t) -> *const c_char;
     pub fn rmw_qos_policy_kind_from_str(str: *const c_char) -> rmw_qos_policy_kind_t;
     pub fn rmw_qos_durability_policy_from_str(str: *const c_char) -> rmw_qos_durability_policy_t;
     pub fn rmw_qos_history_policy_from_str(str: *const c_char) -> rmw_qos_history_policy_t;
     pub fn rmw_qos_liveliness_policy_from_str(str: *const c_char) -> rmw_qos_liveliness_policy_t;
-    pub fn rmw_qos_reliability_policy_from_str(str: *const c_char)
-    -> rmw_qos_reliability_policy_t;
+    pub fn rmw_qos_reliability_policy_from_str(str: *const c_char) -> rmw_qos_reliability_policy_t;
 
     // rmw/sanity_checks.h
     pub fn rmw_check_zero_rmw_string_array(array: *mut rcutils_string_array_t) -> rmw_ret_t;
@@ -1095,8 +1092,7 @@ unsafe extern "C" {
         validation_result: *mut c_int,
         invalid_index: *mut usize,
     ) -> rmw_ret_t;
-    pub fn rmw_full_topic_name_validation_result_string(validation_result: c_int)
-    -> *const c_char;
+    pub fn rmw_full_topic_name_validation_result_string(validation_result: c_int) -> *const c_char;
     pub fn rmw_validate_namespace(
         namespace_: *const c_char,
         validation_result: *mut c_int,
@@ -1156,8 +1152,7 @@ unsafe extern "C" {
         message_bounds: *const rosidl_runtime_c__Sequence__bound,
         allocation: *mut rmw_publisher_allocation_t,
     ) -> rmw_ret_t;
-    pub fn rmw_fini_publisher_allocation(allocation: *mut rmw_publisher_allocation_t)
-    -> rmw_ret_t;
+    pub fn rmw_fini_publisher_allocation(allocation: *mut rmw_publisher_allocation_t) -> rmw_ret_t;
     pub fn rmw_create_publisher(
         node: *const rmw_node_t,
         type_support: *const rosidl_message_type_support_t,
@@ -1362,8 +1357,7 @@ unsafe extern "C" {
     ) -> rmw_ret_t;
     pub fn rmw_create_guard_condition(context: *mut rmw_context_t) -> *mut rmw_guard_condition_t;
     pub fn rmw_destroy_guard_condition(guard_condition: *mut rmw_guard_condition_t) -> rmw_ret_t;
-    pub fn rmw_trigger_guard_condition(guard_condition: *const rmw_guard_condition_t)
-    -> rmw_ret_t;
+    pub fn rmw_trigger_guard_condition(guard_condition: *const rmw_guard_condition_t) -> rmw_ret_t;
     pub fn rmw_create_wait_set(
         context: *mut rmw_context_t,
         max_conditions: usize,

@@ -21,9 +21,7 @@ use crate::env::rcutils_get_env;
 use crate::error::{rcutils_get_error_string, rcutils_reset_error};
 use crate::hash_map::{DJB2_INIT, djb2_step};
 use crate::strings::{rcutils_strdup, rcutils_strerror};
-use crate::time::{
-    TimeText, date_text, nanoseconds_text, rcutils_system_time_now, seconds_text,
-};
+use crate::time::{TimeText, date_text, nanoseconds_text, rcutils_system_time_now, seconds_text};
 use crate::util::{Digits, bytes};
 
 const DEFAULT_LEVEL: c_int = RCUTILS_LOG_SEVERITY_INFO;
@@ -109,10 +107,14 @@ impl Levels {
         let mut at = hash & mask;
         loop {
             let entry = &entries[at];
-            if entry.name.is_null() || (entry.hash == hash && entry.len == name.len()) && {
-                // SAFETY: 空きでない要素の `name` は `len` バイトの複製を指す。
-                unsafe { core::slice::from_raw_parts(entry.name.cast::<u8>(), entry.len) == name }
-            } {
+            if entry.name.is_null()
+                || (entry.hash == hash && entry.len == name.len()) && {
+                    // SAFETY: 空きでない要素の `name` は `len` バイトの複製を指す。
+                    unsafe {
+                        core::slice::from_raw_parts(entry.name.cast::<u8>(), entry.len) == name
+                    }
+                }
+            {
                 return Some(at);
             }
             // 負荷率を3/4未満に保つので、必ず空きに当たる。
@@ -324,13 +326,49 @@ static GATE: Gate = Gate(AtomicU64::new(Gate::pack(c_int::MIN, c_int::MAX)));
 
 // panicはabortなのでロックが汚染されることはない。
 fn read_state() -> RwLockReadGuard<'static, State> {
-    STATE.read().unwrap_or_else(|poisoned| poisoned.into_inner())
+    if let Ok(state) = STATE.try_read() {
+        return state;
+    }
+    // 待つと `errno` が変わる。ログのマクロは有効かどうかを調べたあとで引数を評価するので、
+    // 戻しておかないと `strerror(errno)` の文面が変わる。
+    // SAFETY: このスレッドの `errno`。
+    let errno = unsafe { &mut *libc::__errno_location() };
+    let saved = *errno;
+    let state = STATE.read().unwrap_or_else(|poisoned| poisoned.into_inner());
+    *errno = saved;
+    state
 }
 fn write_state() -> RwLockWriteGuard<'static, State> {
     STATE.write().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 fn lock_lifecycle() -> MutexGuard<'static, ()> {
     LIFECYCLE.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// `fork` の間だけ、呼んだスレッドが両方のロックを持つ。
+mod fork {
+    use super::*;
+    use core::cell::UnsafeCell;
+
+    type Locks = (RwLockWriteGuard<'static, State>, MutexGuard<'static, ()>);
+    struct Held(UnsafeCell<Option<Locks>>);
+    // SAFETY: 中身は、両方のロックを持っているスレッドだけが触る。
+    unsafe impl Sync for Held {}
+    static HELD: Held = Held(UnsafeCell::new(None));
+
+    unsafe extern "C" fn prepare() {
+        let lifecycle = lock_lifecycle();
+        let state = write_state();
+        *HELD.0.get() = Some((state, lifecycle));
+    }
+
+    unsafe extern "C" fn release() {
+        // 取り出してから放す。放したあとの `HELD` は、次に `fork` するスレッドのもの。
+        let locks = (*HELD.0.get()).take();
+        drop(locks);
+    }
+
+    ros2_abi::at_fork!(prepare, release, release);
 }
 
 /// 設定されている全レベル（既定値を含む）の最小と最大。
@@ -451,8 +489,7 @@ unsafe fn env_flag(name: &CStr, zero: &CStr, one: &CStr) -> Result<Option<bool>,
 
 unsafe fn default_level_from_env(allocator: rcutils_allocator_t) -> c_int {
     let mut value = null();
-    let failure =
-        rcutils_get_env(c"RCUTILS_DEFAULT_LOGGER_DEFAULT_LEVEL".as_ptr(), &raw mut value);
+    let failure = rcutils_get_env(c"RCUTILS_DEFAULT_LOGGER_DEFAULT_LEVEL".as_ptr(), &raw mut value);
     if !failure.is_null() {
         set_error_fmt!(
             c"Error getting environment variable RCUTILS_DEFAULT_LOGGER_DEFAULT_LEVEL: %s",
@@ -530,6 +567,37 @@ unsafe fn format_from_env() -> Format {
     }
 }
 
+/// 初期化で決める設定。
+struct Settings {
+    stream: *mut libc::FILE,
+    colorize: Colorize,
+    format: Arc<Format>,
+    /// `INITIAL_LEVELS` 個ぶんの空の表
+    entries: *mut Entry,
+}
+
+impl Settings {
+    unsafe fn from_env(allocator: &rcutils_allocator_t) -> Result<Self, rcutils_ret_t> {
+        let stream = stream_from_env()?;
+        let colorize =
+            match env_flag(c"RCUTILS_COLORIZED_OUTPUT", c"force color", c"force no color") {
+                Ok(None) => Colorize::IfTerminal,
+                Ok(Some(false)) => Colorize::Never,
+                Ok(Some(true)) => Colorize::Always,
+                Err(()) => return Err(RCUTILS_RET_INVALID_ARGUMENT),
+            };
+        let format = Arc::new(format_from_env());
+        let entries = Levels::allocate(allocator, INITIAL_LEVELS);
+        if entries.is_null() {
+            set_error!(
+                c"Failed to initialize map for logger severities [error not set]. Severities will not be configurable."
+            );
+            return Err(RCUTILS_RET_ERROR);
+        }
+        Ok(Self { stream, colorize, format, entries })
+    }
+}
+
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rcutils_logging_initialize_with_allocator(
     allocator: rcutils_allocator_t,
@@ -537,46 +605,45 @@ pub unsafe extern "C" fn rcutils_logging_initialize_with_allocator(
     if g_rcutils_logging_initialized.load(Ordering::Acquire) {
         return RCUTILS_RET_OK;
     }
+    let allocator = {
+        let _lifecycle = lock_lifecycle();
+        if g_rcutils_logging_initialized.load(Ordering::Acquire) {
+            // 待っている間に他のスレッドが初期化を終えた。
+            return RCUTILS_RET_OK;
+        }
+        check_allocator!(&allocator, c"invalid allocator", RCUTILS_RET_INVALID_ARGUMENT);
+        OUTPUT_HANDLER
+            .store(rcutils_logging_console_output_handler as *mut c_void, Ordering::Release);
+        let preset = read_state().allocator;
+        if allocator_is_valid(&preset) { preset } else { allocator }
+    };
+
+    // アロケータがログを出すと、ここへ再び入ってくる。ロックを離して準備し、採用するときに取り直す。
+    let default_level = default_level_from_env(allocator);
+    let settings = Settings::from_env(&allocator);
+
     let lifecycle = lock_lifecycle();
     if g_rcutils_logging_initialized.load(Ordering::Acquire) {
-        // 待っている間に他のスレッドが初期化を終えた。
+        // 準備している間に、他のスレッドか、アロケータの出したログが初期化を終えた。
+        drop(lifecycle);
+        if let Ok(settings) = settings {
+            allocator.free(settings.entries.cast());
+        }
         return RCUTILS_RET_OK;
     }
-    check_allocator!(&allocator, c"invalid allocator", RCUTILS_RET_INVALID_ARGUMENT);
-    let preset = read_state().allocator;
-    let allocator = if allocator_is_valid(&preset) { preset } else { allocator };
-
-    OUTPUT_HANDLER
-        .store(rcutils_logging_console_output_handler as *mut c_void, Ordering::Release);
-    DEFAULT_LOGGER_LEVEL.store(default_level_from_env(allocator), Ordering::Relaxed);
-
-    let stream = match stream_from_env() {
-        Ok(stream) => stream,
+    DEFAULT_LOGGER_LEVEL.store(default_level, Ordering::Relaxed);
+    let settings = match settings {
+        Ok(settings) => settings,
         Err(ret) => return ret,
     };
-    let colorize = match env_flag(c"RCUTILS_COLORIZED_OUTPUT", c"force color", c"force no color") {
-        Ok(None) => Colorize::IfTerminal,
-        Ok(Some(false)) => Colorize::Never,
-        Ok(Some(true)) => Colorize::Always,
-        Err(()) => return RCUTILS_RET_INVALID_ARGUMENT,
-    };
-    let format = Arc::new(format_from_env());
-    let entries = Levels::allocate(&allocator, INITIAL_LEVELS);
-    if entries.is_null() {
-        set_error!(
-            c"Failed to initialize map for logger severities [error not set]. Severities will not be configurable."
-        );
-        return RCUTILS_RET_ERROR;
-    }
-
     let old = {
         let mut state = write_state();
         state.allocator = allocator;
-        state.format = Some(format);
-        state.stream = stream;
-        state.colorize = colorize;
+        state.format = Some(settings.format);
+        state.stream = settings.stream;
+        state.colorize = settings.colorize;
         state.levels_valid = true;
-        let levels = Levels { entries, capacity: INITIAL_LEVELS, size: 0 };
+        let levels = Levels { entries: settings.entries, capacity: INITIAL_LEVELS, size: 0 };
         let old = core::mem::replace(&mut state.levels, levels);
         GATE.refresh(&state);
         old
@@ -1048,11 +1115,8 @@ pub unsafe extern "C" fn rcutils_logging_console_output_handler(
             rcutils_char_array_vsprintf(&raw mut message, format, (*args).clone()),
             c"rcutils_char_array_vsprintf",
         )?;
-        // buffer_length は終端のNULを含む。
-        let text = core::slice::from_raw_parts(
-            message.buffer.cast::<u8>(),
-            message.buffer_length.saturating_sub(1),
-        );
+        // `%c` に0を渡すと途中に終端が入る。上流と同じく、そこまでを出す。
+        let text = bytes(message.buffer);
         let record =
             Record { location: location.as_ref(), severity, name, timestamp, message: text };
         check_step(record.write(&layout, &raw mut output), c"rcutils_logging_format_message")?;

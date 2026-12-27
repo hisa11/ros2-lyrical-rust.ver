@@ -2,7 +2,6 @@
 use core::ffi::{CStr, c_char};
 use ros2_abi::rcl::*;
 use ros2_abi::rcl_action::*;
-use ros2_abi::rcutils::*;
 use ros2_abi::rosidl::*;
 use ros2_abi::{can_return_with, check_allocator, check_arg, set_error};
 

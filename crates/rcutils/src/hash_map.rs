@@ -60,10 +60,7 @@ impl Impl {
         if self.size == 0 { null_mut() } else { *self.find((self.hasher)(key), key) }
     }
 
-    unsafe fn allocate_buckets(
-        allocator: &rcutils_allocator_t,
-        capacity: usize,
-    ) -> *mut *mut Node {
+    unsafe fn allocate_buckets(allocator: &rcutils_allocator_t, capacity: usize) -> *mut *mut Node {
         let Some(bytes) = capacity.checked_mul(size_of::<*mut Node>()) else {
             return null_mut();
         };
@@ -268,11 +265,7 @@ pub unsafe extern "C" fn rcutils_hash_map_set(
     let link = this.find(hash, key);
     let mut node = *link;
     if node.is_null() {
-        check_allocator!(
-            &this.allocator,
-            c"allocator is invalid",
-            RCUTILS_RET_INVALID_ARGUMENT
-        );
+        check_allocator!(&this.allocator, c"allocator is invalid", RCUTILS_RET_INVALID_ARGUMENT);
         node = this.allocator.alloc(this.node_size).cast();
         if node.is_null() {
             return RCUTILS_RET_BAD_ALLOC;
@@ -288,6 +281,7 @@ pub unsafe extern "C" fn rcutils_hash_map_set(
     if ret != RCUTILS_RET_OK {
         // 成長できなくても性能が落ちるだけで動き続けられる。
         log_named!(
+            rcutils_hash_map_set,
             RCUTILS_LOG_SEVERITY_ERROR,
             core::ptr::null(),
             c"Failed to grow hash_map. Reason: %d",

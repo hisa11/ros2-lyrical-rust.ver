@@ -37,8 +37,7 @@ unsafe fn create_publisher(
     node: *const rcl_node_t,
 ) -> rcl_ret_t {
     let allocator = &raw const (*event_publisher).publisher_options.allocator;
-    let publisher: *mut rcl_publisher_t =
-        (*allocator).alloc(size_of::<rcl_publisher_t>()).cast();
+    let publisher: *mut rcl_publisher_t = (*allocator).alloc(size_of::<rcl_publisher_t>()).cast();
     check_null_msg!(
         publisher,
         c"allocate service_event_publisher failed in enable",
@@ -91,7 +90,10 @@ pub unsafe extern "C" fn rcl_service_event_publisher_init(
         set_error!(c"clock is invalid");
         return RCL_RET_ERROR;
     }
-    debug!(c"Initializing service introspection for service name '%s'", service_name);
+    debug!(
+        rcl_service_event_publisher_init,
+        c"Initializing service introspection for service name '%s'", service_name
+    );
 
     let name_length = libc::strlen(service_name);
     let suffix = RCL_SERVICE_INTROSPECTION_TOPIC_POSTFIX.to_bytes_with_nul();
@@ -114,7 +116,10 @@ pub unsafe extern "C" fn rcl_service_event_publisher_init(
         (*service_event_publisher).service_event_topic_name = null_mut();
         return ret;
     }
-    debug!(c"Service introspection for service '%s' initialized", service_name);
+    debug!(
+        rcl_service_event_publisher_init,
+        c"Service introspection for service '%s' initialized", service_name
+    );
     RCL_RET_OK
 }
 

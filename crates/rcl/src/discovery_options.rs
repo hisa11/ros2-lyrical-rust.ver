@@ -32,6 +32,7 @@ pub unsafe extern "C" fn rcl_get_automatic_discovery_range(
         b"SYSTEM_DEFAULT" => RMW_AUTOMATIC_DISCOVERY_RANGE_SYSTEM_DEFAULT,
         _ => {
             log!(
+                rcl_get_automatic_discovery_range,
                 RCUTILS_LOG_SEVERITY_WARN,
                 c"Invalid value '%s' specified for '%s', assuming localhost only",
                 value,
@@ -108,6 +109,7 @@ pub unsafe extern "C" fn rcl_get_discovery_static_peers(
         let peer = CStr::from_ptr(*peers.data.add(i));
         if peer.count_bytes() > MAX_LENGTH {
             log!(
+                rcl_get_discovery_static_peers,
                 RCUTILS_LOG_SEVERITY_WARN,
                 c"Static peer %s specified to '%s' is too long (maximum of %d); skipping",
                 peer.as_ptr(),

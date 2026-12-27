@@ -5,9 +5,7 @@ use ros2_abi::rcl::*;
 use ros2_abi::rcl_impl::rcl_convert_rmw_ret_to_rcl_ret;
 use ros2_abi::rcutils::*;
 use ros2_abi::rmw::*;
-use ros2_abi::{
-    can_set_msg_and_return_with, check_arg, set_error, set_error_fmt, write_stderr,
-};
+use ros2_abi::{can_set_msg_and_return_with, check_arg, set_error, set_error_fmt, write_stderr};
 
 /// `rcutils_format_string` の上限。これより長い名前は切れる。
 const FORMAT_LIMIT: usize = 2048;

@@ -4,7 +4,9 @@ use core::ptr::{null, null_mut};
 use ros2_abi::rcl_yaml_param_parser::*;
 use ros2_abi::rcutils::*;
 use ros2_abi::rmw::*;
-use ros2_abi::{check_allocator, check_arg, check_null_msg, set_error, set_error_fmt, write_stderr};
+use ros2_abi::{
+    check_allocator, check_arg, check_null_msg, set_error, set_error_fmt, write_stderr,
+};
 
 use crate::arrays::resize;
 use crate::libyaml::*;
@@ -536,10 +538,7 @@ unsafe fn handle_key(
                     null_mut()
                 };
                 if namespace.is_null() {
-                    set_error_fmt!(
-                        c"Internal error creating param namespace at line %d",
-                        line
-                    );
+                    set_error_fmt!(c"Internal error creating param namespace at line %d", line);
                     return RCUTILS_RET_ERROR;
                 }
                 let depth = (*ns_tracker).num_parameter_ns + 1;
@@ -700,10 +699,7 @@ impl FileState {
                 {
                     let ret = rem_name_from_ns(ns_tracker, NS_TYPE_NODE, allocator);
                     if ret != RCUTILS_RET_OK {
-                        set_error_fmt!(
-                            c"Internal error removing node namespace at line %d",
-                            line
-                        );
+                        set_error_fmt!(c"Internal error removing node namespace at line %d", line);
                         return ret;
                     }
                 }
@@ -713,7 +709,9 @@ impl FileState {
                 set_error_fmt!(c"Will not support aliasing at line %d\n", line);
                 return RCUTILS_RET_ERROR;
             }
-            YAML_STREAM_START_EVENT | YAML_STREAM_END_EVENT | YAML_DOCUMENT_START_EVENT
+            YAML_STREAM_START_EVENT
+            | YAML_STREAM_END_EVENT
+            | YAML_DOCUMENT_START_EVENT
             | YAML_DOCUMENT_END_EVENT => {}
             _ => {
                 set_error_fmt!(c"Received an empty event at line %d", line);
@@ -790,14 +788,23 @@ pub unsafe extern "C" fn parse_value_events(
         let mut ret = RCUTILS_RET_ERROR;
         match event.r#type {
             YAML_SCALAR_EVENT => {
-                ret = store_value(&event, is_seq, node_idx, Some(parameter_idx), &mut sequence, params);
+                ret = store_value(
+                    &event,
+                    is_seq,
+                    node_idx,
+                    Some(parameter_idx),
+                    &mut sequence,
+                    params,
+                );
             }
             YAML_SEQUENCE_START_EVENT | YAML_SEQUENCE_END_EVENT => {
                 is_seq = event.r#type == YAML_SEQUENCE_START_EVENT;
                 sequence.finish(&allocator);
                 ret = RCUTILS_RET_OK;
             }
-            YAML_STREAM_START_EVENT | YAML_STREAM_END_EVENT | YAML_DOCUMENT_START_EVENT
+            YAML_STREAM_START_EVENT
+            | YAML_STREAM_END_EVENT
+            | YAML_DOCUMENT_START_EVENT
             | YAML_DOCUMENT_END_EVENT => ret = RCUTILS_RET_OK,
             YAML_ALIAS_EVENT => set_error!(c"Aliasing not supported"),
             YAML_MAPPING_START_EVENT | YAML_MAPPING_END_EVENT => {
@@ -840,7 +847,8 @@ pub unsafe extern "C" fn find_node(
 ) -> rcutils_ret_t {
     let params = &mut *param_st;
     let name = CStr::from_ptr(node_name);
-    let known = (0..params.num_nodes).find(|&index| CStr::from_ptr(*params.node_names.add(index)) == name);
+    let known =
+        (0..params.num_nodes).find(|&index| CStr::from_ptr(*params.node_names.add(index)) == name);
     *node_idx = known.unwrap_or(params.num_nodes);
     if known.is_some() {
         return RCUTILS_RET_OK;

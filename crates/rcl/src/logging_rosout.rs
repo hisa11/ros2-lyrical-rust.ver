@@ -13,6 +13,7 @@ use core::ptr::{null, null_mut};
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 
 use ros2_abi::interfaces::*;
+use ros2_abi::libc::{pthread_self, pthread_t};
 use ros2_abi::rcl::*;
 use ros2_abi::rcl_impl::*;
 use ros2_abi::rcutils::*;
@@ -47,7 +48,20 @@ struct State {
     orphans: Vec<Entry>,
     /// ログを出している最中のパブリッシャ（`impl`）と、パブリッシャを破棄している最中のノード。
     /// 複数のスレッドが使っていれば、その数だけ入る。
-    in_use: Vec<usize>,
+    in_use: Vec<Use>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+struct Use {
+    target: usize,
+    thread: pthread_t,
+}
+
+impl Use {
+    fn by_this_thread(target: usize) -> Self {
+        // SAFETY: 前提は無い。
+        Self { target, thread: unsafe { pthread_self() } }
+    }
 }
 // SAFETY: 指す先は、ロックの中か、`in_use` に書いてある間だけ触る。
 unsafe impl Send for State {}
@@ -67,9 +81,31 @@ fn lock() -> MutexGuard<'static, State> {
     STATE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// `target` を使っているスレッドが無くなるまで待つ。その間はロックを離す。
+/// `fork` の間だけ持つロック。中身は、ロックを持っているスレッドだけが触る。
+static FORKING: crate::util::HeldWhileForking<MutexGuard<'static, State>> =
+    crate::util::HeldWhileForking::new();
+
+/// `fork` を呼んだスレッドで、順に `before_fork`、親と子で `after_fork` を呼ぶ。
+pub fn before_fork() {
+    // SAFETY: 渡すのは、このロックそのもの。
+    unsafe { FORKING.hold(lock()) }
+}
+
+pub unsafe fn after_fork(in_child: bool) {
+    let Some(mut state) = FORKING.take() else { return };
+    if in_child {
+        // ほかのスレッドは子にいないので、使い終わることがない。
+        let this_thread = pthread_self();
+        state.in_use.retain(|used| used.thread == this_thread);
+    }
+}
+
+/// `target` を使っている他のスレッドが無くなるまで待つ。その間はロックを離す。
+///
+/// 自分が使っている分は待たない。`/rosout` へ送る途中でここへ来た場合で、待っても終わらない。
 fn wait_unused(mut state: MutexGuard<'static, State>, target: usize) -> MutexGuard<'static, State> {
-    while state.in_use.contains(&target) {
+    let own = Use::by_this_thread(target);
+    while state.in_use.iter().any(|used| used.target == target && *used != own) {
         state = RELEASED.wait(state).unwrap_or_else(PoisonError::into_inner);
     }
     state
@@ -131,7 +167,8 @@ unsafe fn init_map(
 
 impl State {
     fn release(&mut self, target: usize) {
-        if let Some(position) = self.in_use.iter().position(|used| *used == target) {
+        let own = Use::by_this_thread(target);
+        if let Some(position) = self.in_use.iter().position(|used| *used == own) {
             self.in_use.swap_remove(position);
         }
         RELEASED.notify_all();
@@ -192,7 +229,7 @@ unsafe fn finalize(
     mut entry: Entry,
 ) -> (MutexGuard<'static, State>, rcl_ret_t) {
     // 待っている間にも、表に無いのを見た別のスレッドがノードを解放しうるので、先に書く。
-    state.in_use.push(entry.node as usize);
+    state.in_use.push(Use::by_this_thread(entry.node as usize));
     drop(wait_unused(state, entry.publisher.r#impl as usize));
     let ret = rcl_publisher_fini(&mut entry.publisher, entry.node);
     let mut state = lock();
@@ -231,16 +268,19 @@ pub unsafe extern "C" fn rcl_logging_rosout_fini() -> rcl_ret_t {
     // 別のスレッドの同じ呼び出しが先に終わることもある。
     while state.initialized {
         let entry = match state.orphans.pop() {
+            // 表からは外れている。持ち主が登録し直していれば、そちらは別のパブリッシャ。
             Some(orphan) => orphan,
             None => match next::<Entry>(&state.loggers, null()) {
-                Ok((_, entry)) => entry,
+                Ok((_, entry)) => {
+                    state.remove_entries(entry.node);
+                    entry
+                }
                 Err(RCUTILS_RET_HASH_MAP_NO_MORE_ENTRIES) => {
                     return rcl_convert_rcutils_ret_to_rcl_ret(state.close());
                 }
                 Err(ret) => return rcl_convert_rcutils_ret_to_rcl_ret(ret),
             },
         };
-        state.remove_entries(entry.node);
         (state, _) = finalize(state, entry);
     }
     RCL_RET_OK
@@ -251,7 +291,7 @@ unsafe fn warn_already_registered(node: *const rcl_node_t, logger_name: *const c
     if node_name.is_null() {
         node_name = c"unknown node".as_ptr();
     }
-    log_named!(
+    log_named!(rcl_logging_rosout_init_publisher_for_node,
         RCUTILS_LOG_SEVERITY_WARN,
         c"rcl.logging_rosout".as_ptr(),
         c"Publisher already registered for node name: '%s'. If this is due to multiple nodes with the same name then all logs for the logger named '%s' will go out over the existing publisher. As soon as any node with that name is destructed it will unregister the publisher, preventing any further logs for that name from being published on the rosout topic.",
@@ -376,7 +416,7 @@ impl InUse {
             return None;
         }
         let entry: Entry = get(&state.loggers, logger_name).ok()?;
-        state.in_use.push(entry.publisher.r#impl as usize);
+        state.in_use.push(Use::by_this_thread(entry.publisher.r#impl as usize));
         Some(Self { entry, allocator: state.allocator })
     }
 }
@@ -404,7 +444,9 @@ pub unsafe extern "C" fn rcl_logging_rosout_output_handler(
     args: *mut VaList<'_>,
 ) {
     const NANOSECONDS: i64 = 1_000_000_000;
-    let Some(logger) = InUse::start(name) else { return };
+    let Some(logger) = InUse::start(name) else {
+        return;
+    };
     let mut storage = LineStorage::uninit();
     let mut text = line_buffer(&mut storage, logger.allocator);
     if rcutils_char_array_vsprintf(&mut text, format, (*args).clone()) != RCUTILS_RET_OK {

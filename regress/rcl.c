@@ -1,4 +1,5 @@
 // 上流にある不具合の再現。docs/DEVIATIONS.md の「直したバグ」のうち、外から観測できるものを1つずつ試す。
+// 後ろのほうの項目は、上流は正しいが移植の途中で一度壊したもの。
 // 使い方: rcl <項目名>   直っていれば "ok"、上流の不具合が出れば "bug: ..." を出す（クラッシュもありうる）。
 // libs: -lrcl -lrcutils -lrmw -lrcl_yaml_param_parser -lrcl_interfaces__rosidl_generator_c -lrcl_interfaces__rosidl_typesupport_c
 #include <rcl/rcl.h>
@@ -346,6 +347,82 @@ static void rosout_while_logging(void)
   puts("ok");
 }
 
+// 先に登録したノードを登録し直してから全体を終える。
+static void rosout_registered_again(void)
+{
+  rcl_allocator_t allocator = rcl_get_default_allocator();
+  OK(rcl_logging_configure(&context.global_arguments, &allocator));
+  rcl_node_t first = make_node("same"), second = make_node("same");
+  OK(rcl_logging_rosout_init_publisher_for_node(&first));
+  OK(rcl_logging_rosout_init_publisher_for_node(&second));
+  OK(rcl_logging_rosout_fini_publisher_for_node(&second));
+  OK(rcl_logging_rosout_init_publisher_for_node(&first));
+  OK(rcl_logging_rosout_fini());
+  size_t left = 0;
+  OK(rcl_count_publishers(&first, "/rosout", &left));
+  if (left == 0) {puts("ok");} else {printf("bug: %zu publishers left on /rosout\n", left);}
+}
+
+// 他のスレッドがログを出しているときに fork しても、子でログの設定ができる。
+static void fork_while_logging(void)
+{
+  rcl_allocator_t allocator = rcl_get_default_allocator();
+  OK(rcl_logging_configure(&context.global_arguments, &allocator));
+  rcl_node_t node = make_node("race");
+  OK(rcl_logging_rosout_init_publisher_for_node(&node));
+  pthread_t threads[2];
+  for (int i = 0; i < 2; i++) {pthread_create(&threads[i], NULL, keep_logging, NULL);}
+  int hung = 0;
+  for (int i = 0; i < 400 && !hung; i++) {
+    pid_t child = fork();
+    if (child == 0) {
+      alarm(2);
+      _exit(rcl_logging_rosout_add_sublogger("race", "child"));
+    }
+    int status;
+    waitpid(child, &status, 0);
+    hung += WIFSIGNALED(status);
+  }
+  stop_logging = true;
+  for (int i = 0; i < 2; i++) {pthread_join(threads[i], NULL);}
+  puts(hung ? "bug: child hung" : "ok");
+}
+
+// 写した構造体も、中身が同じなら同じものとして断る。
+static void wait_on_copies(void)
+{
+  rcl_guard_condition_t first = rcl_get_zero_initialized_guard_condition();
+  OK(rcl_guard_condition_init(&first, &context, rcl_guard_condition_get_default_options()));
+  rcl_guard_condition_t second = first;
+  rcl_wait_set_t set = rcl_get_zero_initialized_wait_set();
+  OK(rcl_wait_set_init(&set, 0, 2, 0, 0, 0, 0, &context, rcl_get_default_allocator()));
+  OK(rcl_wait_set_add_guard_condition(&set, &first, NULL));
+  OK(rcl_wait_set_add_guard_condition(&set, &second, NULL));
+  puts(rcl_wait(&set, 0) == RCL_RET_WAIT_SET_INVALID ? "ok" : "bug: accepted");
+}
+
+static const char * logged_function;
+static void remember_function(
+  const rcutils_log_location_t * location, int severity, const char * name,
+  rcutils_time_point_value_t timestamp, const char * format, va_list * args)
+{
+  (void)severity; (void)name; (void)timestamp; (void)format; (void)args;
+  logged_function = location->function_name;
+}
+
+// ログの {function_name} は、上流のCの関数名のまま。
+static void function_name_in_log(void)
+{
+  rcl_allocator_t allocator = rcl_get_default_allocator();
+  rcl_clock_t clock;
+  OK(rcl_clock_init(RCL_STEADY_TIME, &clock, &allocator));
+  OK(rcutils_logging_set_logger_level("rcl", RCUTILS_LOG_SEVERITY_DEBUG));
+  rcutils_logging_set_output_handler(remember_function);
+  rcl_timer_t timer = rcl_get_zero_initialized_timer();
+  OK(rcl_timer_init2(&timer, &clock, &context, 1000, NULL, allocator, true));
+  puts(logged_function && !strcmp(logged_function, "rcl_timer_init2") ? "ok" : "bug: different name");
+}
+
 static const case_t CASES[] = {
   {"timer_max_period", timer_max_period},
   {"repeated_wait", repeated_wait},
@@ -366,6 +443,10 @@ static const case_t CASES[] = {
   {"rosout_same_node_name", rosout_same_node_name},
   {"rosout_node_named_rcl", rosout_node_named_rcl},
   {"rosout_while_logging", rosout_while_logging},
+  {"rosout_registered_again", rosout_registered_again},
+  {"fork_while_logging", fork_while_logging},
+  {"wait_on_copies", wait_on_copies},
+  {"function_name_in_log", function_name_in_log},
 };
 
 int main(int argc, char ** argv)

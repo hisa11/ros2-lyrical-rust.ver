@@ -2,9 +2,7 @@
 use core::ptr::{null, null_mut};
 use ros2_abi::rcutils::*;
 use ros2_abi::rmw::*;
-use ros2_abi::{
-    can_return_with, check_allocator, check_null_msg, log_named, set_error,
-};
+use ros2_abi::{can_return_with, check_allocator, check_null_msg, log_named, set_error};
 
 use crate::allocators::rmw_convert_rcutils_ret_to_rmw_ret;
 
@@ -58,6 +56,7 @@ pub unsafe extern "C" fn rmw_names_and_types_init(
     if (*names_and_types).types.is_null() && size != 0 {
         if rcutils_string_array_fini(names) != RCUTILS_RET_OK {
             log_named!(
+                rmw_names_and_types_init,
                 RCUTILS_LOG_SEVERITY_ERROR,
                 null(),
                 c"error while reporting error: %s",

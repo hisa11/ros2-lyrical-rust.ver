@@ -87,7 +87,7 @@ extern "C" fn check_on_load() {
         let ret = rcl_rmw_implementation_identifier_check();
         if ret != RCL_RET_OK {
             let message = rcutils_get_error_string();
-            log!(RCUTILS_LOG_SEVERITY_ERROR, c"%s\n", message.str.as_ptr());
+            log!(initialize, RCUTILS_LOG_SEVERITY_ERROR, c"%s\n", message.str.as_ptr());
             libc::exit(ret);
         }
     }

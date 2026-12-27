@@ -1,5 +1,5 @@
 //! スカラーの文字列を値に直す
-use core::ffi::{CStr, c_char, c_uchar, c_uint, c_void};
+use core::ffi::{CStr, c_char, c_int, c_uchar, c_uint, c_void};
 use core::ptr::null_mut;
 use ros2_abi::rcl_yaml_param_parser::rcl_byte_array_t;
 use ros2_abi::rcutils::*;
@@ -65,15 +65,21 @@ fn parse_bool(value: &[u8]) -> Option<bool> {
     }
 }
 
-unsafe fn errno() -> &'static mut core::ffi::c_int {
+unsafe fn errno() -> &'static mut c_int {
     &mut *libc::__errno_location()
 }
 
-/// 受け付ける綴り（16進、8進、前の空白など）を上流と揃えるため、libc の変換をそのまま使う。
+unsafe extern "C" {
+    /// C23の `strtoll`。上流のビルドが使うのはこちらで、`0b101` も読む。
+    #[link_name = "__isoc23_strtoll"]
+    fn strtoll(value: *const c_char, end: *mut *mut c_char, base: c_int) -> i64;
+}
+
+/// 受け付ける綴り（16進、8進、2進、前の空白など）を上流と揃えるため、libc の変換をそのまま使う。
 unsafe fn parse_int(value: &CStr) -> Option<i64> {
     let mut end = null_mut();
     *errno() = 0;
-    let parsed = libc::strtoll(value.as_ptr(), &mut end, 0);
+    let parsed = strtoll(value.as_ptr(), &mut end, 0);
     (*errno() == 0 && end.cast_const() != value.as_ptr() && *end == 0).then_some(parsed)
 }
 

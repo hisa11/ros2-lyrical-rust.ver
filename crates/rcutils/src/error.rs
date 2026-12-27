@@ -59,7 +59,11 @@ unsafe fn format_error_string(out: &mut rcutils_error_string_t, state: &rcutils_
     let file = CStr::from_ptr(state.file.as_ptr()).to_bytes();
     let mut len = 0;
     for part in [message, b", at ", file, b":", line.as_bytes()] {
-        core::ptr::copy_nonoverlapping(part.as_ptr().cast(), out.str.as_mut_ptr().add(len), part.len());
+        core::ptr::copy_nonoverlapping(
+            part.as_ptr().cast(),
+            out.str.as_mut_ptr().add(len),
+            part.len(),
+        );
         len += part.len();
     }
     out.str[len] = 0;

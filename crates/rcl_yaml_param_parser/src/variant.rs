@@ -78,10 +78,7 @@ unsafe fn copy_array<T: Copy>(
 ) -> bool {
     *out = allocator.alloc(size_of::<rcl_array<T>>()).cast();
     if out.is_null() {
-        write_stderr_fmt!(
-            c"Error allocating mem for array of type %s\n",
-            array_name.as_ptr()
-        );
+        write_stderr_fmt!(c"Error allocating mem for array of type %s\n", array_name.as_ptr());
         return false;
     }
     out.write(rcl_array { values: null_mut(), size: 0 });

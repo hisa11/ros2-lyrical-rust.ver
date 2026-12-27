@@ -1,4 +1,5 @@
 // 上流にある不具合の再現。docs/DEVIATIONS.md の「直したバグ」のうち、外から観測できるものを1つずつ試す。
+// 後ろのほうの項目は、上流は正しいが移植の途中で一度壊したもの。
 // 使い方: rcutils <項目名>   直っていれば "ok"、上流の不具合が出れば "bug: ..." を出す（クラッシュもありうる）。
 // libs: -lrcutils
 #include <rcutils/cmdline_parser.h>
@@ -210,6 +211,76 @@ static void option_in_empty_range(void)
   puts(rcutils_cli_get_option(end, end, "-x") ? "bug: found" : "ok");
 }
 
+static volatile bool stop;
+static void * keep_changing_levels(void * unused)
+{
+  (void)unused;
+  while (!stop) {
+    if (rcutils_logging_set_logger_level("s", RCUTILS_LOG_SEVERITY_WARN) != 0) {abort();}
+  }
+  return NULL;
+}
+
+// 他のスレッドがロックを持っているときに fork しても、子でログの設定ができる。
+static void fork_while_changing_levels(void)
+{
+  OK(rcutils_logging_initialize());
+  pthread_t thread;
+  pthread_create(&thread, NULL, keep_changing_levels, NULL);
+  int hung = 0;
+  for (int i = 0; i < 300 && !hung; i++) {
+    pid_t child = fork();
+    if (child == 0) {
+      alarm(2);
+      rcutils_logging_set_default_logger_level(RCUTILS_LOG_SEVERITY_WARN);
+      _exit(rcutils_logging_shutdown());
+    }
+    int status;
+    waitpid(child, &status, 0);
+    hung += WIFSIGNALED(status);
+  }
+  stop = true;
+  pthread_join(thread, NULL);
+  puts(hung ? "bug: child hung" : "ok");
+}
+
+static void * logging_allocate(size_t size, void * state)
+{
+  static bool inside;
+  if (!inside) {
+    inside = true;
+    rcutils_log(NULL, RCUTILS_LOG_SEVERITY_INFO, "allocator", "allocating %zu", size);
+    inside = false;
+  }
+  return standard.allocate(size, state);
+}
+static void * logging_zero_allocate(size_t count, size_t size, void * state)
+{
+  void * pointer = logging_allocate(count * size, state);
+  return pointer ? memset(pointer, 0, count * size) : NULL;
+}
+
+// 初期化の途中でアロケータがログを出しても止まらない。
+static void allocator_that_logs(void)
+{
+  rcutils_allocator_t allocator = standard;
+  allocator.allocate = logging_allocate;
+  allocator.zero_allocate = logging_zero_allocate;
+  alarm(5);
+  puts(rcutils_logging_initialize_with_allocator(allocator) == 0 ? "ok" : "bug: failed");
+}
+
+// 本文に終端が入ったら、そこまでを出す。
+static void terminator_in_message(void)
+{
+  char text[256] = "";
+  int ends[2];
+  if (pipe(ends) != 0 || dup2(ends[1], STDERR_FILENO) < 0) {return;}
+  setenv("RCUTILS_CONSOLE_OUTPUT_FORMAT", "<{message}>", 1);
+  rcutils_log(NULL, RCUTILS_LOG_SEVERITY_INFO, "name", "a%cb", 0);
+  puts(read(ends[0], text, sizeof(text)) == 4 && !strcmp(text, "<a>\n") ? "ok" : "bug: printed past the end");
+}
+
 static const case_t CASES[] = {
   {"concurrent_logger_levels", concurrent_logger_levels},
   {"unknown_escape", unknown_escape},
@@ -226,6 +297,9 @@ static const case_t CASES[] = {
   {"replace_empty", replace_empty},
   {"join_long_path", join_long_path},
   {"option_in_empty_range", option_in_empty_range},
+  {"fork_while_changing_levels", fork_while_changing_levels},
+  {"allocator_that_logs", allocator_that_logs},
+  {"terminator_in_message", terminator_in_message},
 };
 
 int main(int argc, char ** argv)

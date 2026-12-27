@@ -6,13 +6,13 @@
 
 pub use libc;
 
-pub mod rcutils;
 pub mod interfaces;
 pub mod rcl;
 pub mod rcl_action;
 pub mod rcl_impl;
 pub mod rcl_lifecycle;
 pub mod rcl_yaml_param_parser;
+pub mod rcutils;
 pub mod rmw;
 pub mod rosidl;
 
@@ -150,16 +150,40 @@ macro_rules! can_set_msg_and_return_with {
     };
 }
 
-/// `RCUTILS_LOG_ERROR_NAMED` など。`file!()`/`line!()` を位置情報として渡す。
+/// `RCUTILS_LOG_ERROR_NAMED` など。`$function` は、上流でこのログを出すCの関数名。
+/// 書式の `{function_name}` と `/rosout` に出るので、上流に揃える。ファイルと行はここの位置になる。
 #[macro_export]
 macro_rules! log_named {
-    ($severity:expr, $name:expr, $fmt:expr $(, $arg:expr)* $(,)?) => {{
+    ($function:ident, $severity:expr, $name:expr, $fmt:expr $(, $arg:expr)* $(,)?) => {{
         static LOCATION: $crate::rcutils::StaticLogLocation = $crate::rcutils::StaticLogLocation(
             $crate::rcutils::rcutils_log_location_t {
-                function_name: concat!(module_path!(), "\0").as_ptr().cast(),
+                function_name: concat!(stringify!($function), "\0").as_ptr().cast(),
                 file_name: concat!(file!(), "\0").as_ptr().cast(),
                 line_number: line!() as usize,
             });
         $crate::rcutils::rcutils_log(&LOCATION.0, $severity, $name, ::core::ffi::CStr::as_ptr($fmt) $(, $arg)*)
     }};
+}
+
+/// 読み込まれたときに `pthread_atfork` で登録する。1つの `.so` に1回だけ使う。
+///
+/// `fork` した子には呼んだスレッドしかいない。他のスレッドが持っていたロックは、放す相手がいないまま
+/// 子に写る。上流はロックを持たないので子でも止まらない。それに合わせるため、`$prepare` で全部取り、
+/// `$parent` と `$child` で放す。`$prepare` は登録と逆の順、つまり依存する側の `.so` から先に呼ばれる。
+#[macro_export]
+macro_rules! at_fork {
+    ($prepare:path, $parent:path, $child:path) => {
+        #[used]
+        #[unsafe(link_section = ".init_array")]
+        static REGISTER_AT_FORK: extern "C" fn() = {
+            extern "C" fn register() {
+                // SAFETY: 3つとも静的な関数で、この `.so` が外されるときに登録も消える。
+                // 失敗するのはメモリ不足のときだけで、その場合は子でロックが残りうる。
+                unsafe {
+                    $crate::libc::pthread_atfork(Some($prepare), Some($parent), Some($child));
+                }
+            }
+            register
+        };
+    };
 }

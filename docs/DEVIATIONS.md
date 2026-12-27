@@ -1,10 +1,13 @@
 # 上流との違い
 
 ここに無い違いはバグとして扱う。「上流」は `tools/upstream.lock` の版。
-外から観測できるものは `tools/regress.sh <rcutils | rmw | rcl>` でC版とRust版の挙動を並べて確かめられる。
+外から観測できるものは `tools/regress.sh <rcutils | rmw | rcl | rcl_action>` でC版とRust版の挙動を並べて確かめられる。
 
 ## 全体
-- エラー文の末尾に付く `, at <ファイル>:<行>` はRust側の位置になる。
+- エラー文の末尾に付く `, at <ファイル>:<行>` と、ログの `{file_name}` `{line_number}`（`/rosout` の `file` と `line`）はRust側の位置になる。`{function_name}` は上流のCの関数名のまま。
+- 上流に無いロックを足した箇所がある。`fork` の前後で取り直すので子プロセスには残らないが、次の2つでは上流と違って止まりうる。どちらも上流のヘッダが保証していない使い方。
+  - 別スレッドがロガーのレベルを変えている最中に、同じスレッドへ割り込んだシグナルハンドラの中からログを出す。
+  - 出力ハンドラの中と外で同じ mutex を取りながら `/rosout` の子ロガーを足し、その途中でメモリ確保に失敗する。
 - 上流がnullを検査せずに落ちる箇所の一部で、エラーを返す。
 
 ## librcutils.so
@@ -131,10 +134,12 @@
 | `rcl_lexer_lookahead2_get_text` に未初期化の値、`argv` の途中にnull | nullを読む | null / `RCL_RET_INVALID_ARGUMENT` |
 | `rcl_node_resolve_name` の後始末の失敗 | 結果を書いたあとにエラーを返し、文字列が漏れる | 解放してから返す |
 | `rcl_wait_for_publishers` / `_subscribers` など | 1回起きると、待つ対象が wait set から外れたままになる。0.6秒でそろっても期限（3秒など）まで戻らない | 待つたびに入れ直す |
+| 同じ関数の期限 | 起きるたびに、待ち始めからの経過を重ねて引くので、指定より早く期限切れになる | 待ち始めからの経過を1回だけ引く |
 | `rcl_calculate_type_hash` に不正なUTF-8を含む型 | 計算していないハッシュを返して成功扱い | `RCL_RET_ERROR` |
 | `/rosout` のパブリッシャを破棄している途中のログ（名前が `rcl` のノードなど。1スレッドでも起きる） | 解放済みのパブリッシャを使う | 表から外してから破棄する |
 | `/rosout` のパブリッシャの破棄に失敗したあとのログ | 同上 | 失敗しても表から外す。戻り値は同じ |
 | 同じ名前のノード2つのうち、あとから作ったほうを先に終える | 先のノードの `/rosout` パブリッシャが残り続ける | 持ち主のノードと一緒に破棄する |
+| 上の状態で先のノードを登録し直してから `rcl_logging_rosout_fini` | 1つ残る | 両方破棄する |
 | 子ロガーを残したままノードを終える | 子ロガーの名前が漏れる | 解放する |
 | `rcl_logging_rosout_add_sublogger` の確保失敗 | 解放済みの名前を表に残して成功を返す | `RCL_RET_BAD_ALLOC`。表は元のまま |
 | ログの出力と、ノードの終了・子ロガーの増減・`rcl_logging_fini` が並行 | 呼び出し側が全体を排他していないと落ちる | 内部で守る |
@@ -159,6 +164,31 @@
 - `rcl_logging_configure` は `/rosout` の初期化に失敗しても、そのあとの処理の結果を返す。
 - 同じ名前のノードが2つあると、あとから作ったほうのログも先のノードのパブリッシャから出る。
 - `rcl_logging_fini` を2つのスレッドから同時に呼ぶのは、上流と同じく守られない。
+
+## librcl_action.so
+
+### 直したバグ
+| 箇所 | 上流 | こちら |
+|---|---|---|
+| `rcl_action_accept_new_goal` の途中の確保失敗 | ゴールの配列が解放済みの領域を指し、次の操作で落ちる | サーバは使い続けられる |
+| `rcl_action_expire_goals` で配列の縮小に失敗 | 個数が古いまま残り、`server_fini` で二重解放 | 先に個数を減らす。戻り値は同じ |
+| `rcl_action_goal_handle_fini` を2回 | 二重解放 | 2回目は何もしない |
+| `rcl_action_update_goal_state` に範囲外のイベント | 表の外を読む | `RCL_RET_ACTION_GOAL_EVENT_INVALID` |
+| wait set に入れていないサーバで `rcl_action_server_wait_set_get_entities_ready` | 初期化していない添字で配列の外を読む | 全て false |
+| 未初期化のサーバに `rcl_action_server_set_expired_event_callback`、`rcl_action_server_init2` にnullのタイマー | nullを読み書きする | エラーを返す |
+| `rcl_action_server_init2` のサーバを終えたあと、利用者がタイマーを動かす | 解放済みの領域を読む | 終えるときにコールバックから外す |
+| `result_timeout` が `INT64_MAX` に近く、時刻が戻る | 桁あふれでタイマーの周期が0になる | 上限で止める |
+| フィードバックの絞り込みにゴールを足すときの確保失敗 | 成功を返すが、足したゴールのフィードバックが届かない | 絞り込みを外して `RCL_RET_ERROR` |
+| フィードバックの絞り込みからゴールを外すときの失敗 | ゴールIDの文字列が漏れる | 解放する |
+| `rcl_action_get_goal_service_name` などに長い名前 | 2047バイトで黙って切れ、goal と result が同じ名前になる | 切れない |
+
+### 挙動は同じで中身が違うもの
+- 期限切れのゴールは、配列を1回たどって詰める（上流は1件ごとに後ろ全体をずらす）。
+
+### 直していない上流の不具合
+結果が利用者から見えるので、上流に合わせている。
+- 負の `result_timeout` は、ヘッダでは「期限切れにしない」だが、`rcl_action_server_init` は拒否する。
+- `rcl_action_get_goal_status_array` などの出力に使用済みの構造体を渡すと、前の領域が漏れる。
 
 ## librcl_lifecycle.so
 

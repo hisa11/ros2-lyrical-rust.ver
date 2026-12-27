@@ -32,15 +32,16 @@ macro_rules! forward_error {
 /// `RCUTILS_LOG_*_NAMED(ROS_PACKAGE_NAME, ...)`
 #[allow(unused_macros)]
 macro_rules! log {
-    ($severity:ident, $($arg:tt)*) => {
-        ros2_abi::log_named!(ros2_abi::rcutils::$severity, c"rcl".as_ptr(), $($arg)*)
+    ($function:ident, $severity:ident, $($arg:tt)*) => {
+        ros2_abi::log_named!($function, ros2_abi::rcutils::$severity, c"rcl".as_ptr(), $($arg)*)
     };
 }
 #[allow(unused_macros)]
 macro_rules! debug {
-    ($($arg:tt)*) => { log!(RCUTILS_LOG_SEVERITY_DEBUG, $($arg)*) };
+    ($function:ident, $($arg:tt)*) => { log!($function, RCUTILS_LOG_SEVERITY_DEBUG, $($arg)*) };
 }
 
+mod fork;
 #[allow(dead_code)]
 mod util;
 

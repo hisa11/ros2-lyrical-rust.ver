@@ -267,16 +267,14 @@ unsafe fn switch_override(clock: *mut rcl_clock_t, storage: &RosClock, active: b
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rcl_enable_ros_time_override(clock: *mut rcl_clock_t) -> rcl_ret_t {
-    let storage =
-        ros_clock!(clock, c"Clock is not of type RCL_ROS_TIME, cannot enable override.");
+    let storage = ros_clock!(clock, c"Clock is not of type RCL_ROS_TIME, cannot enable override.");
     switch_override(clock, storage, true);
     RCL_RET_OK
 }
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rcl_disable_ros_time_override(clock: *mut rcl_clock_t) -> rcl_ret_t {
-    let storage =
-        ros_clock!(clock, c"Clock is not of type RCL_ROS_TIME, cannot disable override.");
+    let storage = ros_clock!(clock, c"Clock is not of type RCL_ROS_TIME, cannot disable override.");
     switch_override(clock, storage, false);
     RCL_RET_OK
 }

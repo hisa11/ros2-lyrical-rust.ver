@@ -30,13 +30,13 @@ macro_rules! forward_error {
 /// `RCUTILS_LOG_*_NAMED(ROS_PACKAGE_NAME, ...)`
 #[allow(unused_macros)]
 macro_rules! log {
-    ($severity:ident, $($arg:tt)*) => {
-        ros2_abi::log_named!(ros2_abi::rcutils::$severity, c"rcl_action".as_ptr(), $($arg)*)
+    ($function:ident, $severity:ident, $($arg:tt)*) => {
+        ros2_abi::log_named!($function, ros2_abi::rcutils::$severity, c"rcl_action".as_ptr(), $($arg)*)
     };
 }
 #[allow(unused_macros)]
 macro_rules! debug {
-    ($($arg:tt)*) => { log!(RCUTILS_LOG_SEVERITY_DEBUG, $($arg)*) };
+    ($function:ident, $($arg:tt)*) => { log!($function, RCUTILS_LOG_SEVERITY_DEBUG, $($arg)*) };
 }
 
 /// 文字列リテラルをつないだ `&'static CStr`
@@ -48,6 +48,29 @@ macro_rules! message {
                 Ok(message) => message,
                 Err(_) => panic!(),
             }
+        }
+    };
+}
+
+/// `RCL_RET_OK` 以外なら、その値で抜ける。
+#[allow(unused_macros)]
+macro_rules! try_ret {
+    ($call:expr) => {
+        match $call {
+            ros2_abi::rcl::RCL_RET_OK => {}
+            ret => return ret,
+        }
+    };
+}
+
+/// `is_valid(entity)` が偽なら、エラー文を `message` に置き換えて `false` で抜ける。
+#[allow(unused_macros)]
+macro_rules! check_entity {
+    ($is_valid:ident, $entity:expr, $message:expr) => {
+        if !$is_valid(&raw const $entity) {
+            ros2_abi::rcutils::rcutils_reset_error();
+            ros2_abi::set_error!($message);
+            return false;
         }
     };
 }

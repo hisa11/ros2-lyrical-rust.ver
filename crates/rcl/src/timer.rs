@@ -56,7 +56,11 @@ unsafe extern "C" fn time_jump(
     }
     let mut now = 0;
     if rcl_clock_get_now(timer.clock, &mut now) != RCL_RET_OK {
-        log!(RCUTILS_LOG_SEVERITY_ERROR, c"Failed to get current time in jump callback");
+        log!(
+            _rcl_timer_time_jump,
+            RCUTILS_LOG_SEVERITY_ERROR,
+            c"Failed to get current time in jump callback"
+        );
         return;
     }
     if before_jump {
@@ -86,6 +90,7 @@ unsafe extern "C" fn time_jump(
         if rcl_trigger_guard_condition((&raw const timer.guard_condition).cast_mut()) != RCL_RET_OK
         {
             log!(
+                _rcl_timer_time_jump,
                 RCUTILS_LOG_SEVERITY_ERROR,
                 c"Failed to get trigger guard condition in jump callback"
             );
@@ -115,7 +120,7 @@ pub unsafe extern "C" fn rcl_timer_init2(
         set_error!(c"timer period must be non-negative");
         return RCL_RET_INVALID_ARGUMENT;
     }
-    debug!(c"Initializing timer with period: %luns", period);
+    debug!(rcl_timer_init2, c"Initializing timer with period: %luns", period);
     if !(*timer).r#impl.is_null() {
         set_error!(c"timer already initialized, or memory was uninitialized");
         return RCL_RET_ALREADY_INIT;
@@ -137,6 +142,7 @@ pub unsafe extern "C" fn rcl_timer_init2(
     if implementation.is_null() {
         if rcl_guard_condition_fini(&mut guard_condition) != RCL_RET_OK {
             log!(
+                rcl_timer_init2,
                 RCUTILS_LOG_SEVERITY_ERROR,
                 c"Failed to fini guard condition after bad alloc"
             );
@@ -177,6 +183,7 @@ pub unsafe extern "C" fn rcl_timer_init2(
         if ret != RCL_RET_OK {
             if rcl_guard_condition_fini(&raw mut (*implementation).guard_condition) != RCL_RET_OK {
                 log!(
+                    rcl_timer_init2,
                     RCUTILS_LOG_SEVERITY_ERROR,
                     c"Failed to fini guard condition after failing to add jump callback"
                 );
@@ -204,7 +211,7 @@ pub unsafe extern "C" fn rcl_timer_fini(timer: *mut rcl_timer_t) -> rcl_ret_t {
         && rcl_clock_remove_jump_callback(clock, Some(time_jump), implementation.cast())
             != RCL_RET_OK
     {
-        log!(RCUTILS_LOG_SEVERITY_ERROR, c"Failed to remove timer jump callback");
+        log!(rcl_timer_fini, RCUTILS_LOG_SEVERITY_ERROR, c"Failed to remove timer jump callback");
     }
     if rcl_guard_condition_fini(&raw mut (*implementation).guard_condition) != RCL_RET_OK {
         set_error!(c"Failure to fini guard condition");
@@ -246,7 +253,7 @@ pub unsafe extern "C" fn rcl_timer_call_with_info(
     timer: *mut rcl_timer_t,
     call_info: *mut rcl_timer_call_info_t,
 ) -> rcl_ret_t {
-    debug!(c"Calling timer");
+    debug!(rcl_timer_call_with_info, c"Calling timer");
     let implementation = implementation!(timer);
     check_arg!(call_info, RCL_RET_INVALID_ARGUMENT);
     if (*implementation).canceled.load(SeqCst) {
@@ -378,7 +385,10 @@ pub unsafe extern "C" fn rcl_timer_exchange_period(
     let implementation = implementation!(timer);
     check_arg!(old_period, RCL_RET_INVALID_ARGUMENT);
     *old_period = (*implementation).period.swap(new_period, SeqCst);
-    debug!(c"Updated timer period from '%luns' to '%luns'", *old_period, new_period);
+    debug!(
+        rcl_timer_exchange_period,
+        c"Updated timer period from '%luns' to '%luns'", *old_period, new_period
+    );
     RCL_RET_OK
 }
 
@@ -403,7 +413,7 @@ pub unsafe extern "C" fn rcl_timer_exchange_callback(
     timer: *mut rcl_timer_t,
     new_callback: rcl_timer_callback_t,
 ) -> rcl_timer_callback_t {
-    debug!(c"Updating timer callback");
+    debug!(rcl_timer_exchange_callback, c"Updating timer callback");
     check_arg!(timer, None);
     let implementation = (*timer).r#impl;
     check_null_msg!(implementation, c"timer is invalid", None);
@@ -430,7 +440,7 @@ pub unsafe extern "C" fn rcl_timer_cancel(timer: *mut rcl_timer_t) -> rcl_ret_t 
     let implementation = (*timer).r#impl;
     check_null_msg!(implementation, c"timer is invalid", RCL_RET_TIMER_INVALID);
     (*implementation).canceled.store(true, SeqCst);
-    debug!(c"Timer canceled");
+    debug!(rcl_timer_cancel, c"Timer canceled");
     RCL_RET_OK
 }
 
@@ -466,9 +476,13 @@ pub unsafe extern "C" fn rcl_timer_reset(timer: *mut rcl_timer_t) -> rcl_ret_t {
         None => (*reset).reset_counter += 1,
     }
     if ret != RCL_RET_OK {
-        log!(RCUTILS_LOG_SEVERITY_ERROR, c"Failed to trigger timer guard condition");
+        log!(
+            rcl_timer_reset,
+            RCUTILS_LOG_SEVERITY_ERROR,
+            c"Failed to trigger timer guard condition"
+        );
     }
-    debug!(c"Timer successfully reset");
+    debug!(rcl_timer_reset, c"Timer successfully reset");
     RCL_RET_OK
 }
 
@@ -526,8 +540,13 @@ pub unsafe extern "C" fn rcl_timer_set_on_schedule_change_callback(
     check_arg!(timer, RCL_RET_INVALID_ARGUMENT);
     let implementation = (*timer).r#impl;
     check_null_msg!(implementation, c"timer is invalid", RCL_RET_TIMER_INVALID);
-    let user_data = if on_schedule_change_callback.is_some() { user_data } else { null() };
-    (*implementation).on_schedule_change_user_data = user_data;
-    (*implementation).on_schedule_change_callback = on_schedule_change_callback;
+    // 時計が別のスレッドで飛ぶと呼ばれうる。呼べる間は、対になる `user_data` が入っている順に書く。
+    if on_schedule_change_callback.is_some() {
+        (*implementation).on_schedule_change_user_data = user_data;
+        (*implementation).on_schedule_change_callback = on_schedule_change_callback;
+    } else {
+        (*implementation).on_schedule_change_callback = None;
+        (*implementation).on_schedule_change_user_data = null();
+    }
     RCL_RET_OK
 }

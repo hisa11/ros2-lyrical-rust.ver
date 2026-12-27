@@ -2,7 +2,9 @@
 use core::ptr::null_mut;
 use ros2_abi::rcl::*;
 use ros2_abi::rcl_action::*;
-use ros2_abi::{can_return_with, check_allocator, check_arg, check_null_msg, set_error, set_error_fmt};
+use ros2_abi::{
+    can_return_with, check_allocator, check_arg, check_null_msg, set_error, set_error_fmt,
+};
 
 hidden!(rcl_action_goal_handle_set_goal_terminal_timestamp);
 

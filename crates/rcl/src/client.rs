@@ -37,7 +37,7 @@ pub unsafe extern "C" fn rcl_client_init(
     }
     check_arg!(type_support, RCL_RET_INVALID_ARGUMENT);
     check_arg!(service_name, RCL_RET_INVALID_ARGUMENT);
-    debug!(c"Initializing client for service name '%s'", service_name);
+    debug!(rcl_client_init, c"Initializing client for service name '%s'", service_name);
     if !(*client).r#impl.is_null() {
         set_error!(c"client already initialized, or memory was unintialized");
         return RCL_RET_ALREADY_INIT;
@@ -52,7 +52,7 @@ pub unsafe extern "C" fn rcl_client_init(
         ret = create(implementation, node, type_support, &*options);
         if ret == RCL_RET_OK {
             (*client).r#impl = implementation;
-            debug!(c"Client initialized");
+            debug!(rcl_client_init, c"Client initialized");
             ros_trace_rcl_client_init(
                 client.cast(),
                 node.cast(),
@@ -77,7 +77,7 @@ unsafe fn create(
     options: &rcl_client_options_t,
 ) -> rcl_ret_t {
     let name = (*implementation).remapped_service_name;
-    debug!(c"Expanded and remapped service name '%s'", name);
+    debug!(rcl_client_init, c"Expanded and remapped service name '%s'", name);
     let rmw_node = rcl_node_get_rmw_handle(node);
     let rmw_handle = rmw_create_client(rmw_node, type_support, name, &options.qos);
     if rmw_handle.is_null() {
@@ -130,7 +130,7 @@ pub unsafe extern "C" fn rcl_client_fini(
     can_return_with!(RCL_RET_INVALID_ARGUMENT);
     can_return_with!(RCL_RET_NODE_INVALID);
     can_return_with!(RCL_RET_ERROR);
-    debug!(c"Finalizing client");
+    debug!(rcl_client_fini, c"Finalizing client");
     check_arg!(client, RCL_RET_INVALID_ARGUMENT);
     if !rcl_node_is_valid_except_context(node) {
         return RCL_RET_NODE_INVALID;
@@ -164,7 +164,7 @@ pub unsafe extern "C" fn rcl_client_fini(
         allocator.free(implementation.cast());
         (*client).r#impl = null_mut();
     }
-    debug!(c"Client finalized");
+    debug!(rcl_client_fini, c"Client finalized");
     result
 }
 
@@ -195,7 +195,9 @@ pub unsafe extern "C" fn rcl_client_get_options(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_client_get_rmw_handle(client: *const rcl_client_t) -> *mut rmw_client_t {
+pub unsafe extern "C" fn rcl_client_get_rmw_handle(
+    client: *const rcl_client_t,
+) -> *mut rmw_client_t {
     if !rcl_client_is_valid(client) {
         return null_mut();
     }
@@ -237,7 +239,7 @@ pub unsafe extern "C" fn rcl_send_request(
     ros_request: *const c_void,
     sequence_number: *mut i64,
 ) -> rcl_ret_t {
-    debug!(c"Client sending service request");
+    debug!(rcl_send_request, c"Client sending service request");
     if !rcl_client_is_valid(client) {
         return RCL_RET_CLIENT_INVALID;
     }
@@ -261,7 +263,7 @@ pub unsafe extern "C" fn rcl_take_response_with_info(
     request_header: *mut rmw_service_info_t,
     ros_response: *mut c_void,
 ) -> rcl_ret_t {
-    debug!(c"Client taking service response");
+    debug!(rcl_take_response_with_info, c"Client taking service response");
     if !rcl_client_is_valid(client) {
         return RCL_RET_CLIENT_INVALID;
     }
@@ -276,7 +278,7 @@ pub unsafe extern "C" fn rcl_take_response_with_info(
         forward_error!();
         return RCL_RET_ERROR;
     }
-    debug!(c"Client take response succeeded: %s", yes_no(taken));
+    debug!(rcl_take_response_with_info, c"Client take response succeeded: %s", yes_no(taken));
     if !taken {
         return RCL_RET_CLIENT_TAKE_FAILED;
     }

@@ -99,7 +99,7 @@ pub unsafe extern "C" fn rcl_init_options_copy(
         rcutils_reset_error();
         let ret = rcl_init_options_fini(dst);
         if ret != RCL_RET_OK {
-            log!(
+            log!(rcl_init_options_copy,
                 RCUTILS_LOG_SEVERITY_ERROR,
                 c"failed to finalize dst rcl_init_options while handling failure to copy rmw_init_options, original ret '%d' and error: %s",
                 rmw_ret,

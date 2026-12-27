@@ -2,7 +2,6 @@
 use core::ffi::{CStr, c_char};
 use ros2_abi::libc;
 use ros2_abi::rcl::*;
-use ros2_abi::rcl_action::*;
 use ros2_abi::rcutils::*;
 use ros2_abi::{check_arg, set_error, write_stderr};
 
@@ -208,7 +207,9 @@ unsafe fn count_entities(
             }
         }
         if rcl_names_and_types_fini(&mut actions) != RCL_RET_OK {
-            write_stderr!(c"Freeing action names and types failed while counting. Leaking memory!\n");
+            write_stderr!(
+                c"Freeing action names and types failed while counting. Leaking memory!\n"
+            );
         }
     }
     for array in [&mut names, &mut namespaces] {

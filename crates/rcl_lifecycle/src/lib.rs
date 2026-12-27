@@ -16,8 +16,8 @@ const LOGGER: &CStr = c"rcl_lifecycle";
 
 /// `RCUTILS_LOG_*_NAMED(ROS_PACKAGE_NAME, ...)`
 macro_rules! log {
-    ($severity:ident, $($arg:tt)*) => {
-        ros2_abi::log_named!(ros2_abi::rcutils::$severity, crate::LOGGER.as_ptr(), $($arg)*)
+    ($function:ident, $severity:ident, $($arg:tt)*) => {
+        ros2_abi::log_named!($function, ros2_abi::rcutils::$severity, crate::LOGGER.as_ptr(), $($arg)*)
     };
 }
 

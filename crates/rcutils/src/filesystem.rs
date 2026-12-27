@@ -303,8 +303,7 @@ pub unsafe extern "C" fn rcutils_dir_iter_next(iter: *mut rcutils_dir_iter_t) ->
     check_arg!(iter, false);
     check_null_msg!((*iter).state, c"iter is invalid", false);
     let entry = libc::readdir((*(*iter).state.cast::<DirState>()).dir);
-    (*iter).entry_name =
-        if entry.is_null() { core::ptr::null() } else { (*entry).d_name.as_ptr() };
+    (*iter).entry_name = if entry.is_null() { core::ptr::null() } else { (*entry).d_name.as_ptr() };
     !entry.is_null()
 }
 

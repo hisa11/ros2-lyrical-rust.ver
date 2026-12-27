@@ -64,8 +64,9 @@ pub unsafe extern "C" fn rmw_discovery_options_equal(
     if left_peers.is_null() || right_peers.is_null() {
         return RMW_RET_INVALID_ARGUMENT;
     }
-    *result = (0..count)
-        .all(|i| libc::strncmp(left_peers.add(i).cast(), right_peers.add(i).cast(), PEER_LENGTH) == 0);
+    *result = (0..count).all(|i| {
+        libc::strncmp(left_peers.add(i).cast(), right_peers.add(i).cast(), PEER_LENGTH) == 0
+    });
     RMW_RET_OK
 }
 

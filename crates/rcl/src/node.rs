@@ -74,7 +74,7 @@ pub unsafe extern "C" fn rcl_node_init(
     check_arg!(name, RCL_RET_INVALID_ARGUMENT);
     check_arg!(namespace_, RCL_RET_INVALID_ARGUMENT);
     check_arg!(node, RCL_RET_INVALID_ARGUMENT);
-    debug!(c"Initializing node '%s' in namespace '%s'", name, namespace_);
+    debug!(rcl_node_init, c"Initializing node '%s' in namespace '%s'", name, namespace_);
     if !(*node).r#impl.is_null() {
         set_error!(c"node already initialized, or struct memory was unintialized");
         return RCL_RET_ALREADY_INIT;
@@ -114,7 +114,7 @@ pub unsafe extern "C" fn rcl_node_init(
         return ret;
     }
 
-    debug!(c"Node initialized");
+    debug!(rcl_node_init, c"Node initialized");
     ros_trace_rcl_node_init(
         node.cast_const().cast(),
         rcl_node_get_rmw_handle(node).cast_const().cast(),
@@ -212,7 +212,7 @@ unsafe fn initialize(
     );
 
     let rmw_context = &raw mut (*(*context).r#impl).rmw_context;
-    debug!(c"Using domain ID of '%zu'", (*rmw_context).actual_domain_id);
+    debug!(rcl_node_init, c"Using domain ID of '%zu'", (*rmw_context).actual_domain_id);
     let rmw_node = rmw_create_node(rmw_context, name, namespace.value);
     if rmw_node.is_null() {
         expect_error_is_set(RCL_RET_ERROR);
@@ -253,7 +253,7 @@ unsafe fn discard(
         ($failed:expr, $format:expr) => {
             if $failed {
                 let error = rcutils_get_error_string();
-                log!(RCUTILS_LOG_SEVERITY_ERROR, $format, error.str.as_ptr());
+                log!(rcl_node_init, RCUTILS_LOG_SEVERITY_ERROR, $format, error.str.as_ptr());
             }
         };
     }
@@ -288,7 +288,7 @@ unsafe fn discard(
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rcl_node_fini(node: *mut rcl_node_t) -> rcl_ret_t {
-    debug!(c"Finalizing node");
+    debug!(rcl_node_fini, c"Finalizing node");
     check_arg!(node, RCL_RET_NODE_INVALID);
     let implementation = (*node).r#impl;
     if implementation.is_null() {
@@ -320,7 +320,7 @@ pub unsafe extern "C" fn rcl_node_fini(node: *mut rcl_node_t) -> rcl_ret_t {
     }
     allocator.free(implementation.cast());
     (*node).r#impl = null_mut();
-    debug!(c"Node finalized");
+    debug!(rcl_node_fini, c"Node finalized");
     result
 }
 
@@ -444,7 +444,11 @@ pub unsafe extern "C" fn rcl_node_type_description_service_handle_request(
     check_null_msg!(response, c"null response pointer", ());
 
     if !type_description_interfaces__srv__GetTypeDescription_Response__init(response) {
-        log!(RCUTILS_LOG_SEVERITY_ERROR, c"Failed to initialize service response.");
+        log!(
+            rcl_node_type_description_service_handle_request,
+            RCUTILS_LOG_SEVERITY_ERROR,
+            c"Failed to initialize service response."
+        );
         return;
     }
     let failure = fill_response(node, request, response);
@@ -463,7 +467,12 @@ unsafe fn fill_response(
     let requested = (*request).type_hash.data;
     let mut type_hash = MaybeUninit::uninit();
     if rosidl_parse_type_hash_string(requested, type_hash.as_mut_ptr()) != RCUTILS_RET_OK {
-        log!(RCUTILS_LOG_SEVERITY_ERROR, c"Failed to parse type hash '%s'", requested);
+        log!(
+            rcl_node_type_description_service_handle_request,
+            RCUTILS_LOG_SEVERITY_ERROR,
+            c"Failed to parse type hash '%s'",
+            requested
+        );
         return Some(c"Failed to parse type hash");
     }
 

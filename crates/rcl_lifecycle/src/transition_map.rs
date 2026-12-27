@@ -20,11 +20,7 @@ pub extern "C" fn rcl_lifecycle_get_zero_initialized_transition_map()
 pub unsafe extern "C" fn rcl_lifecycle_transition_map_is_initialized(
     transition_map: *const rcl_lifecycle_transition_map_t,
 ) -> rcl_ret_t {
-    check_null_msg!(
-        transition_map,
-        c"transition_map pointer is null\n",
-        RCL_RET_INVALID_ARGUMENT
-    );
+    check_null_msg!(transition_map, c"transition_map pointer is null\n", RCL_RET_INVALID_ARGUMENT);
     if (*transition_map).states.is_null() && (*transition_map).transitions.is_null() {
         RCL_RET_ERROR
     } else {
@@ -39,11 +35,7 @@ pub unsafe extern "C" fn rcl_lifecycle_transition_map_fini(
 ) -> rcl_ret_t {
     can_return_with!(RCL_RET_ERROR);
     can_return_with!(RCL_RET_INVALID_ARGUMENT);
-    check_null_msg!(
-        transition_map,
-        c"transition_map pointer is null\n",
-        RCL_RET_INVALID_ARGUMENT
-    );
+    check_null_msg!(transition_map, c"transition_map pointer is null\n", RCL_RET_INVALID_ARGUMENT);
     check_allocator!(
         allocator,
         c"can't free transition map, no allocator given\n",
@@ -72,11 +64,7 @@ pub unsafe extern "C" fn rcl_lifecycle_register_state(
     can_return_with!(RCL_RET_INVALID_ARGUMENT);
     can_return_with!(RCL_RET_LIFECYCLE_STATE_REGISTERED);
     can_return_with!(RCL_RET_BAD_ALLOC);
-    check_null_msg!(
-        transition_map,
-        c"transition_map pointer is null\n",
-        RCL_RET_INVALID_ARGUMENT
-    );
+    check_null_msg!(transition_map, c"transition_map pointer is null\n", RCL_RET_INVALID_ARGUMENT);
     let id = c_uint::from(state.id);
     if !rcl_lifecycle_get_state(transition_map, id).is_null() {
         set_error_fmt!(c"state %u is already registered\n", id);
@@ -135,11 +123,7 @@ pub unsafe extern "C" fn rcl_lifecycle_register_transition(
     can_return_with!(RCL_RET_BAD_ALLOC);
     can_return_with!(RCL_RET_INVALID_ARGUMENT);
     can_return_with!(RCL_RET_LIFECYCLE_STATE_NOT_REGISTERED);
-    check_null_msg!(
-        transition_map,
-        c"transition_map pointer is null\n",
-        RCL_RET_INVALID_ARGUMENT
-    );
+    check_null_msg!(transition_map, c"transition_map pointer is null\n", RCL_RET_INVALID_ARGUMENT);
     check_allocator!(allocator, c"invalid allocator", RCL_RET_INVALID_ARGUMENT);
     check_null_msg!(transition.start, c"start state is null", RCL_RET_INVALID_ARGUMENT);
     check_null_msg!(transition.goal, c"goal state is null", RCL_RET_INVALID_ARGUMENT);

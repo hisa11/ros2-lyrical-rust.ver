@@ -115,12 +115,7 @@ pub unsafe extern "C" fn rcutils_char_array_vsprintf(
     format: *const c_char,
     args: VaList<'_>,
 ) -> rcutils_ret_t {
-    let size = vsnprintf(
-        (*char_array).buffer,
-        (*char_array).buffer_capacity,
-        format,
-        args.clone(),
-    );
+    let size = vsnprintf((*char_array).buffer, (*char_array).buffer_capacity, format, args.clone());
     if size < 0 {
         set_error!(c"vsprintf on char array failed");
         return RCUTILS_RET_ERROR;

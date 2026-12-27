@@ -38,7 +38,7 @@ pub unsafe extern "C" fn rcl_subscription_init(
     }
     check_arg!(type_support, RCL_RET_INVALID_ARGUMENT);
     check_arg!(topic_name, RCL_RET_INVALID_ARGUMENT);
-    debug!(c"Initializing subscription for topic name '%s'", topic_name);
+    debug!(rcl_subscription_init, c"Initializing subscription for topic name '%s'", topic_name);
     if !(*subscription).r#impl.is_null() {
         set_error!(c"subscription already initialized, or memory was uninitialized");
         return RCL_RET_ALREADY_INIT;
@@ -62,7 +62,7 @@ unsafe fn create(
     topic_name: *const c_char,
     options: &rcl_subscription_options_t,
 ) -> rcl_ret_t {
-    debug!(c"Expanded and remapped topic name '%s'", topic_name);
+    debug!(rcl_subscription_init, c"Expanded and remapped topic name '%s'", topic_name);
     let allocator = &options.allocator;
     let implementation: *mut rcl_subscription_impl_t =
         allocator.zalloc(1, size_of::<rcl_subscription_impl_t>()).cast();
@@ -108,7 +108,7 @@ unsafe fn create(
     (*implementation).rmw_handle = rmw_handle;
     (*implementation).type_hash = type_hash;
     (*subscription).r#impl = implementation;
-    debug!(c"Subscription initialized");
+    debug!(rcl_subscription_init, c"Subscription initialized");
     ros_trace_rcl_subscription_init(
         subscription.cast(),
         node.cast(),
@@ -129,7 +129,7 @@ pub unsafe extern "C" fn rcl_subscription_fini(
     can_return_with!(RCL_RET_INVALID_ARGUMENT);
     can_return_with!(RCL_RET_ERROR);
 
-    debug!(c"Finalizing subscription");
+    debug!(rcl_subscription_fini, c"Finalizing subscription");
     check_arg!(subscription, RCL_RET_SUBSCRIPTION_INVALID);
     if !rcl_node_is_valid_except_context(node) {
         return RCL_RET_NODE_INVALID;
@@ -160,7 +160,7 @@ pub unsafe extern "C" fn rcl_subscription_fini(
         allocator.free(implementation.cast());
         (*subscription).r#impl = null_mut();
     }
-    debug!(c"Subscription finalized");
+    debug!(rcl_subscription_fini, c"Subscription finalized");
     result
 }
 
@@ -196,8 +196,10 @@ pub unsafe extern "C" fn rcl_subscription_options_fini(
     check_allocator!(allocator, c"invalid allocator", RCL_RET_INVALID_ARGUMENT);
     let options = &raw mut (*option).rmw_subscription_options;
     if !(*options).content_filter_options.is_null() {
-        let ret =
-            rmw_subscription_content_filter_options_fini((*options).content_filter_options, allocator);
+        let ret = rmw_subscription_content_filter_options_fini(
+            (*options).content_filter_options,
+            allocator,
+        );
         if ret != RMW_RET_OK {
             write_stderr!(c"Failed to fini content filter options.\n");
             return rcl_convert_rmw_ret_to_rcl_ret(ret);
@@ -452,7 +454,7 @@ pub unsafe extern "C" fn rcl_take(
     message_info: *mut rmw_message_info_t,
     allocation: *mut rmw_subscription_allocation_t,
 ) -> rcl_ret_t {
-    debug!(c"Subscription taking message");
+    debug!(rcl_take, c"Subscription taking message");
     if !rcl_subscription_is_valid(subscription) {
         return RCL_RET_SUBSCRIPTION_INVALID;
     }
@@ -462,7 +464,7 @@ pub unsafe extern "C" fn rcl_take(
     });
     match taken {
         Ok(taken) => {
-            debug!(c"Subscription take succeeded: %s", yes_no(taken));
+            debug!(rcl_take, c"Subscription take succeeded: %s", yes_no(taken));
             ros_trace_rcl_take(ros_message);
             take_result(taken)
         }
@@ -478,7 +480,7 @@ pub unsafe extern "C" fn rcl_take_sequence(
     message_info_sequence: *mut rmw_message_info_sequence_t,
     allocation: *mut rmw_subscription_allocation_t,
 ) -> rcl_ret_t {
-    debug!(c"Subscription taking %zu messages", count);
+    debug!(rcl_take_sequence, c"Subscription taking %zu messages", count);
     if !rcl_subscription_is_valid(subscription) {
         return RCL_RET_SUBSCRIPTION_INVALID;
     }
@@ -507,7 +509,7 @@ pub unsafe extern "C" fn rcl_take_sequence(
         forward_error!();
         return rcl_convert_rmw_ret_to_rcl_ret(ret);
     }
-    debug!(c"Subscription took %zu messages", taken);
+    debug!(rcl_take_sequence, c"Subscription took %zu messages", taken);
     take_result(taken != 0)
 }
 
@@ -518,7 +520,7 @@ pub unsafe extern "C" fn rcl_take_serialized_message(
     message_info: *mut rmw_message_info_t,
     allocation: *mut rmw_subscription_allocation_t,
 ) -> rcl_ret_t {
-    debug!(c"Subscription taking serialized message");
+    debug!(rcl_take_serialized_message, c"Subscription taking serialized message");
     if !rcl_subscription_is_valid(subscription) {
         return RCL_RET_SUBSCRIPTION_INVALID;
     }
@@ -528,7 +530,11 @@ pub unsafe extern "C" fn rcl_take_serialized_message(
     });
     match taken {
         Ok(taken) => {
-            debug!(c"Subscription serialized take succeeded: %s", yes_no(taken));
+            debug!(
+                rcl_take_serialized_message,
+                c"Subscription serialized take succeeded: %s",
+                yes_no(taken)
+            );
             ros_trace_rcl_take(serialized_message.cast());
             take_result(taken)
         }
@@ -543,7 +549,7 @@ pub unsafe extern "C" fn rcl_take_dynamic_message(
     message_info: *mut rmw_message_info_t,
     allocation: *mut rmw_subscription_allocation_t,
 ) -> rcl_ret_t {
-    debug!(c"Subscription taking dynamic message");
+    debug!(rcl_take_dynamic_message, c"Subscription taking dynamic message");
     if !rcl_subscription_is_valid(subscription) {
         return RCL_RET_SUBSCRIPTION_INVALID;
     }
@@ -553,7 +559,11 @@ pub unsafe extern "C" fn rcl_take_dynamic_message(
     });
     match taken {
         Ok(taken) => {
-            debug!(c"Subscription dynamic take succeeded: %s", yes_no(taken));
+            debug!(
+                rcl_take_dynamic_message,
+                c"Subscription dynamic take succeeded: %s",
+                yes_no(taken)
+            );
             take_result(taken)
         }
         Err(ret) => ret,
@@ -567,7 +577,7 @@ pub unsafe extern "C" fn rcl_take_loaned_message(
     message_info: *mut rmw_message_info_t,
     allocation: *mut rmw_subscription_allocation_t,
 ) -> rcl_ret_t {
-    debug!(c"Subscription taking loaned message");
+    debug!(rcl_take_loaned_message, c"Subscription taking loaned message");
     if !rcl_subscription_is_valid(subscription) {
         return RCL_RET_SUBSCRIPTION_INVALID;
     }
@@ -581,7 +591,11 @@ pub unsafe extern "C" fn rcl_take_loaned_message(
     });
     match taken {
         Ok(taken) => {
-            debug!(c"Subscription loaned take succeeded: %s", yes_no(taken));
+            debug!(
+                rcl_take_loaned_message,
+                c"Subscription loaned take succeeded: %s",
+                yes_no(taken)
+            );
             ros_trace_rcl_take(*loaned_message);
             take_result(taken)
         }
@@ -594,7 +608,7 @@ pub unsafe extern "C" fn rcl_return_loaned_message_from_subscription(
     subscription: *const rcl_subscription_t,
     loaned_message: *mut c_void,
 ) -> rcl_ret_t {
-    debug!(c"Subscription releasing loaned message");
+    debug!(rcl_return_loaned_message_from_subscription, c"Subscription releasing loaned message");
     if !rcl_subscription_is_valid(subscription) {
         return RCL_RET_SUBSCRIPTION_INVALID;
     }

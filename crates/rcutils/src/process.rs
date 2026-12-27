@@ -27,7 +27,9 @@ fn basename(path: &[u8]) -> &[u8] {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_get_executable_name(allocator: rcutils_allocator_t) -> *mut c_char {
+pub unsafe extern "C" fn rcutils_get_executable_name(
+    allocator: rcutils_allocator_t,
+) -> *mut c_char {
     check_allocator!(&allocator, c"invalid allocator", null_mut());
     let full = bytes(program_invocation_name);
     // 作業用の複製は要らないが、確保の回数もupstreamのテストが確かめる挙動なので合わせる。

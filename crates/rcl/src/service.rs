@@ -43,7 +43,7 @@ pub unsafe extern "C" fn rcl_service_init(
     }
     check_arg!(type_support, RCL_RET_INVALID_ARGUMENT);
     check_arg!(service_name, RCL_RET_INVALID_ARGUMENT);
-    debug!(c"Initializing service for service name '%s'", service_name);
+    debug!(rcl_service_init, c"Initializing service for service name '%s'", service_name);
     if !(*service).r#impl.is_null() {
         set_error!(c"service already initialized, or memory was unintialized");
         return RCL_RET_ALREADY_INIT;
@@ -58,7 +58,7 @@ pub unsafe extern "C" fn rcl_service_init(
         ret = create(implementation, node, type_support, &*options);
         if ret == RCL_RET_OK {
             (*service).r#impl = implementation;
-            debug!(c"Service initialized");
+            debug!(rcl_service_init, c"Service initialized");
             ros_trace_rcl_service_init(
                 service.cast(),
                 node.cast(),
@@ -83,9 +83,9 @@ unsafe fn create(
     options: &rcl_service_options_t,
 ) -> rcl_ret_t {
     let name = (*implementation).remapped_service_name;
-    debug!(c"Expanded and remapped service name '%s'", name);
+    debug!(rcl_service_init, c"Expanded and remapped service name '%s'", name);
     if options.qos.durability == RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL {
-        log!(
+        log!(rcl_service_init,
             RCUTILS_LOG_SEVERITY_WARN,
             c"Warning: Setting QoS durability to 'transient local' for service servers can cause them to receive requests from clients that have since terminated."
         );
@@ -138,7 +138,7 @@ pub unsafe extern "C" fn rcl_service_fini(
     can_return_with!(RCL_RET_NODE_INVALID);
     can_return_with!(RCL_RET_INVALID_ARGUMENT);
     can_return_with!(RCL_RET_ERROR);
-    debug!(c"Finalizing service");
+    debug!(rcl_service_fini, c"Finalizing service");
     check_arg!(service, RCL_RET_SERVICE_INVALID);
     if !rcl_node_is_valid_except_context(node) {
         return RCL_RET_NODE_INVALID;
@@ -172,7 +172,7 @@ pub unsafe extern "C" fn rcl_service_fini(
         allocator.free(implementation.cast());
         (*service).r#impl = null_mut();
     }
-    debug!(c"Service finalized");
+    debug!(rcl_service_fini, c"Service finalized");
     result
 }
 
@@ -243,7 +243,7 @@ pub unsafe extern "C" fn rcl_take_request_with_info(
     request_header: *mut rmw_service_info_t,
     ros_request: *mut c_void,
 ) -> rcl_ret_t {
-    debug!(c"Service server taking service request");
+    debug!(rcl_take_request_with_info, c"Service server taking service request");
     if !rcl_service_is_valid(service) {
         return RCL_RET_SERVICE_INVALID;
     }
@@ -257,7 +257,7 @@ pub unsafe extern "C" fn rcl_take_request_with_info(
         forward_error!();
         return if ret == RMW_RET_BAD_ALLOC { RCL_RET_BAD_ALLOC } else { RCL_RET_ERROR };
     }
-    debug!(c"Service take request succeeded: %s", yes_no(taken));
+    debug!(rcl_take_request_with_info, c"Service take request succeeded: %s", yes_no(taken));
     if !taken {
         return RCL_RET_SERVICE_TAKE_FAILED;
     }
@@ -288,7 +288,7 @@ pub unsafe extern "C" fn rcl_send_response(
     request_header: *mut rmw_request_id_t,
     ros_response: *mut c_void,
 ) -> rcl_ret_t {
-    debug!(c"Sending service response");
+    debug!(rcl_send_response, c"Sending service response");
     if !rcl_service_is_valid(service) {
         return RCL_RET_SERVICE_INVALID;
     }

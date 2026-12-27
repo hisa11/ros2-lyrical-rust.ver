@@ -158,7 +158,9 @@ pub unsafe extern "C" fn rmw_validate_namespace_with_size(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rmw_namespace_validation_result_string(validation_result: c_int) -> *const c_char {
+pub extern "C" fn rmw_namespace_validation_result_string(
+    validation_result: c_int,
+) -> *const c_char {
     match validation_result {
         RMW_NAMESPACE_VALID => return null(),
         RMW_NAMESPACE_INVALID_IS_EMPTY_STRING => c"namespace must not be empty",
@@ -214,7 +216,9 @@ pub unsafe extern "C" fn rmw_validate_node_name_with_size(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rmw_node_name_validation_result_string(validation_result: c_int) -> *const c_char {
+pub extern "C" fn rmw_node_name_validation_result_string(
+    validation_result: c_int,
+) -> *const c_char {
     match validation_result {
         RMW_NODE_NAME_VALID => return null(),
         RMW_NODE_NAME_INVALID_IS_EMPTY_STRING => c"node name must not be empty",

@@ -29,10 +29,7 @@ pub unsafe extern "C" fn rcutils_set_env_overwrite(
         libc::setenv(env_name, env_value, c_int::from(overwrite))
     };
     if failed != 0 {
-        set_error_fmt!(
-            c"setting environment variable failed: %d",
-            *libc::__errno_location()
-        );
+        set_error_fmt!(c"setting environment variable failed: %d", *libc::__errno_location());
         return false;
     }
     true

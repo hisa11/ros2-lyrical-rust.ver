@@ -206,6 +206,37 @@ impl Drop for TypeCacheGuard {
     }
 }
 
+impl TypeCacheGuard {
+    /// `fork` した子で、ロックを空いた状態に戻す。
+    ///
+    /// 子のスレッドは親と違うIDを持つので、持ち主を記録する再入可能な mutex は `unlock` できない。
+    pub unsafe fn reset_in_child(self) {
+        core::mem::forget(self);
+        TYPE_CACHE.0.get().write(ros2_abi::libc::PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP);
+    }
+}
+
+/// `fork` の前に取り、後で放すロックの置き場所。
+pub struct HeldWhileForking<G>(core::cell::UnsafeCell<Option<G>>);
+// SAFETY: 中身は、そのロックを持っているスレッドだけが触る（`hold` の前提）。
+unsafe impl<G> Sync for HeldWhileForking<G> {}
+
+impl<G> HeldWhileForking<G> {
+    pub const fn new() -> Self {
+        Self(core::cell::UnsafeCell::new(None))
+    }
+
+    /// 1つの置き場所には、いつも同じロックを渡すこと。
+    pub unsafe fn hold(&self, guard: G) {
+        *self.0.get() = Some(guard);
+    }
+
+    /// 放すのは返り値を捨てるとき。そのあとの中身は、次に `fork` するスレッドのもの。
+    pub unsafe fn take(&self) -> Option<G> {
+        (*self.0.get()).take()
+    }
+}
+
 /// ログ1件の整形に使うスタック上の領域。
 pub type LineStorage = core::mem::MaybeUninit<[core::ffi::c_char; 1024]>;
 

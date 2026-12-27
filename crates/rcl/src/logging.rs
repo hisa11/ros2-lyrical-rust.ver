@@ -8,7 +8,7 @@
 use core::ffi::{VaList, c_char, c_int};
 use core::ptr::null;
 use core::sync::atomic::{AtomicBool, AtomicU8, Ordering};
-use std::sync::{PoisonError, RwLock};
+use std::sync::{PoisonError, RwLock, RwLockWriteGuard};
 
 use ros2_abi::interfaces::*;
 use ros2_abi::rcl::*;
@@ -37,6 +37,21 @@ struct LibraryAllocator(rcl_allocator_t);
 unsafe impl Send for LibraryAllocator {}
 // SAFETY: 同上。
 unsafe impl Sync for LibraryAllocator {}
+
+/// `fork` の間だけ持つロック。中身は、ロックを持っているスレッドだけが触る。
+static FORKING: crate::util::HeldWhileForking<RwLockWriteGuard<'static, Option<LibraryAllocator>>> =
+    crate::util::HeldWhileForking::new();
+
+/// `fork` を呼んだスレッドで、順に `before_fork`、親と子で `after_fork` を呼ぶ。
+pub fn before_fork() {
+    let library = EXTERNAL_LIBRARY.write().unwrap_or_else(PoisonError::into_inner);
+    // SAFETY: 渡すのは、このロックそのもの。
+    unsafe { FORKING.hold(library) }
+}
+
+pub unsafe fn after_fork() {
+    drop(FORKING.take());
+}
 
 fn set_external_library(allocator: Option<LibraryAllocator>) {
     *EXTERNAL_LIBRARY.write().unwrap_or_else(PoisonError::into_inner) = allocator;
@@ -170,7 +185,9 @@ unsafe fn external_output_handler(
     args: *mut VaList<'_>,
 ) {
     let library = EXTERNAL_LIBRARY.read().unwrap_or_else(PoisonError::into_inner);
-    let Some(LibraryAllocator(allocator)) = *library else { return };
+    let Some(LibraryAllocator(allocator)) = *library else {
+        return;
+    };
     let mut message_storage = LineStorage::uninit();
     let mut message = line_buffer(&mut message_storage, allocator);
     let mut output_storage = LineStorage::uninit();

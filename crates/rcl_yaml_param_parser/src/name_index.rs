@@ -119,8 +119,9 @@ mod tests {
     /// 追加と改名を繰り返し、前からの探索と常に同じ答えになることを確かめる。
     #[test]
     fn matches_linear_scan() {
-        let pool: Vec<_> =
-            (0..60).map(|i| std::ffi::CString::new(format!("group_{}.x{i}", i % 7)).unwrap()).collect();
+        let pool: Vec<_> = (0..60)
+            .map(|i| std::ffi::CString::new(format!("group_{}.x{i}", i % 7)).unwrap())
+            .collect();
         let mut names: Vec<*mut c_char> = Vec::with_capacity(4096);
         let mut seed = 1u32;
         let mut random = |limit: usize| {

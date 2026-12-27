@@ -251,6 +251,7 @@ impl Lexer {
         if rcl_lexer_lookahead2_fini(&raw mut lexer.0) != RCL_RET_OK {
             if result.is_err() {
                 log!(
+                    _rcl_parse_log_level,
                     RCUTILS_LOG_SEVERITY_ERROR,
                     c"Failed to fini lookahead2 after error occurred"
                 );
@@ -414,6 +415,7 @@ unsafe fn namespace_rule(lexer: &mut Lexer, rule: &mut rcl_remap_impl_t) -> Pars
     let start = lexer.text();
     if absolute_namespace(lexer).is_err() {
         log!(
+            _rcl_parse_remap_namespace_replacement,
             RCUTILS_LOG_SEVERITY_WARN,
             c"Namespace not remapped to a fully qualified name (found: %s)",
             start
@@ -431,14 +433,14 @@ unsafe fn node_name_rule(lexer: &mut Lexer, rule: &mut rcl_remap_impl_t) -> Pars
     lexer.expect(RCL_LEXEME_SEPARATOR)?;
     let Ok((name, length)) = lexer.expect_token() else {
         log!(
+            _rcl_parse_remap_nodename_replacement,
             RCUTILS_LOG_SEVERITY_WARN,
             c"Node name not remapped to invalid name: '%s'",
             lexer.text()
         );
         return Err(Invalid);
     };
-    rule.replacement =
-        duplicate(name, length, &rule.allocator, c"failed to allocate node name")?;
+    rule.replacement = duplicate(name, length, &rule.allocator, c"failed to allocate node name")?;
     rule.r#type = RCL_NODENAME_REMAP;
     Ok(())
 }
@@ -475,7 +477,11 @@ unsafe fn parse_remap_rule(
         lexer.expect(RCL_LEXEME_EOF)
     });
     if result.is_err() && rcl_remap_fini(output_rule) != RCL_RET_OK {
-        log!(RCUTILS_LOG_SEVERITY_ERROR, c"Failed to fini remap rule after error occurred");
+        log!(
+            _rcl_parse_remap_rule,
+            RCUTILS_LOG_SEVERITY_ERROR,
+            c"Failed to fini remap rule after error occurred"
+        );
     }
     result
 }
@@ -584,9 +590,8 @@ unsafe fn parse_log_level(arg: *const c_char, log_levels: *mut rcl_log_levels_t)
         let default = (*log_levels).default_logger_level;
         if default != level && default != RCUTILS_LOG_SEVERITY_UNSET {
             debug!(
-                c"Minimum default log level will be replaced from %d to %d",
-                default,
-                level
+                _rcl_parse_log_level,
+                c"Minimum default log level will be replaced from %d to %d", default, level
             );
         }
         (*log_levels).default_logger_level = level;
@@ -603,7 +608,7 @@ unsafe fn replace_text(
     failure: &CStr,
 ) -> Parsed {
     if !slot.is_null() {
-        debug!(overriding, *slot);
+        debug!(rcl_parse_arguments, overriding, *slot);
         allocator.free((*slot).cast());
         *slot = null_mut();
     }
@@ -692,7 +697,7 @@ static FLAGS: [Flag; 7] = [
 
 unsafe fn param_override_flag(args: &mut rcl_arguments_impl_t, value: *const c_char) -> Parsed {
     parse_param_rule(value, args.parameter_overrides)?;
-    debug!(c"Got param override rule : %s\n", value);
+    debug!(rcl_parse_arguments, c"Got param override rule : %s\n", value);
     Ok(())
 }
 
@@ -700,18 +705,14 @@ unsafe fn remap_flag(args: &mut rcl_arguments_impl_t, value: *const c_char) -> P
     let rule = args.remap_rules.add(args.num_remap_rules as usize);
     parse_remap_rule(value, args.allocator, rule)?;
     args.num_remap_rules += 1;
-    debug!(c"Got remap rule : %s\n", value);
+    debug!(rcl_parse_arguments, c"Got remap rule : %s\n", value);
     Ok(())
 }
 
 unsafe fn param_file_flag(args: &mut rcl_arguments_impl_t, value: *const c_char) -> Parsed {
     check_arg!(value, Err(Invalid));
     let file = rcutils_strdup(value, args.allocator);
-    check_null_msg!(
-        file,
-        c"Failed to allocate memory for parameters file path",
-        Err(Invalid)
-    );
+    check_null_msg!(file, c"Failed to allocate memory for parameters file path", Err(Invalid));
     if !rcl_parse_yaml_file(file, args.parameter_overrides) {
         args.allocator.free(file.cast());
         return Err(Invalid);
@@ -719,16 +720,15 @@ unsafe fn param_file_flag(args: &mut rcl_arguments_impl_t, value: *const c_char)
     *args.parameter_files.add(args.num_param_files_args as usize) = file;
     args.num_param_files_args += 1;
     debug!(
-        c"Got params file : %s\ntotal num param files %d",
-        file,
-        args.num_param_files_args
+        rcl_parse_arguments,
+        c"Got params file : %s\ntotal num param files %d", file, args.num_param_files_args
     );
     Ok(())
 }
 
 unsafe fn log_level_flag(args: &mut rcl_arguments_impl_t, value: *const c_char) -> Parsed {
     parse_log_level(value, &raw mut args.log_levels)?;
-    debug!(c"Got log level: %s\n", value);
+    debug!(rcl_parse_arguments, c"Got log level: %s\n", value);
     Ok(())
 }
 
@@ -740,7 +740,10 @@ unsafe fn log_file_name_flag(args: &mut rcl_arguments_impl_t, value: *const c_ch
         c"Overriding log file name : %s\n",
         c"Failed to allocate memory for external log file name prefix",
     )?;
-    debug!(c"Got log file name prefix : %s\n", args.external_log_file_name_prefix);
+    debug!(
+        rcl_parse_arguments,
+        c"Got log file name prefix : %s\n", args.external_log_file_name_prefix
+    );
     Ok(())
 }
 
@@ -752,7 +755,10 @@ unsafe fn log_config_file_flag(args: &mut rcl_arguments_impl_t, value: *const c_
         c"Overriding log configuration file : %s\n",
         c"Failed to allocate memory for external log config file",
     )?;
-    debug!(c"Got log configuration file : %s\n", args.external_log_config_file);
+    debug!(
+        rcl_parse_arguments,
+        c"Got log configuration file : %s\n", args.external_log_config_file
+    );
     Ok(())
 }
 
@@ -764,7 +770,7 @@ unsafe fn enclave_flag(args: &mut rcl_arguments_impl_t, value: *const c_char) ->
         c"Overriding security enclave : %s\n",
         c"Failed to allocate memory for enclave name",
     )?;
-    debug!(c"Got enclave: %s\n", args.enclave);
+    debug!(rcl_parse_arguments, c"Got enclave: %s\n", args.enclave);
     Ok(())
 }
 
@@ -773,9 +779,8 @@ const DISABLE_PREFIX: &CStr = c"--disable-";
 
 /// `--enable-<suffix>` / `--disable-<suffix>`。当てはまれば「無効にするか」を返す。
 fn disabling_flag(arg: &CStr, suffix: &CStr) -> Option<bool> {
-    let is = |prefix: &CStr| {
-        arg.to_bytes().strip_prefix(prefix.to_bytes()) == Some(suffix.to_bytes())
-    };
+    let is =
+        |prefix: &CStr| arg.to_bytes().strip_prefix(prefix.to_bytes()) == Some(suffix.to_bytes());
     if is(ENABLE_PREFIX) {
         Some(false)
     } else if is(DISABLE_PREFIX) {
@@ -788,16 +793,8 @@ fn disabling_flag(arg: &CStr, suffix: &CStr) -> Option<bool> {
 /// 値を取らないフラグ。当てはまれば設定して `true`。
 unsafe fn parse_log_output_flag(args: &mut rcl_arguments_impl_t, index: c_int, arg: &CStr) -> bool {
     for (suffix, disabled, message) in [
-        (
-            RCL_LOG_STDOUT_FLAG_SUFFIX,
-            &mut args.log_stdout_disabled,
-            c"Disable log stdout ? %s\n",
-        ),
-        (
-            RCL_LOG_ROSOUT_FLAG_SUFFIX,
-            &mut args.log_rosout_disabled,
-            c"Disable log rosout ? %s\n",
-        ),
+        (RCL_LOG_STDOUT_FLAG_SUFFIX, &mut args.log_stdout_disabled, c"Disable log stdout ? %s\n"),
+        (RCL_LOG_ROSOUT_FLAG_SUFFIX, &mut args.log_rosout_disabled, c"Disable log rosout ? %s\n"),
         (
             RCL_LOG_EXT_LIB_FLAG_SUFFIX,
             &mut args.log_ext_lib_disabled,
@@ -806,7 +803,7 @@ unsafe fn parse_log_output_flag(args: &mut rcl_arguments_impl_t, index: c_int, a
     ] {
         if let Some(value) = disabling_flag(arg, suffix) {
             *disabled = value;
-            debug!(message, yes_no(value));
+            debug!(rcl_parse_arguments, message, yes_no(value));
             return true;
         }
         set_error_fmt!(
@@ -817,6 +814,7 @@ unsafe fn parse_log_output_flag(args: &mut rcl_arguments_impl_t, index: c_int, a
             suffix.as_ptr()
         );
         debug!(
+            rcl_parse_arguments,
             c"Couldn't parse arg %d (%s) as %s%s or %s%s flag. Error: %s",
             index,
             arg.as_ptr(),
@@ -832,14 +830,11 @@ unsafe fn parse_log_output_flag(args: &mut rcl_arguments_impl_t, index: c_int, a
 }
 
 /// `--ros-args` の外の引数。昔の書き方のリマップ規則でなければ、利用者の引数として残す。
-unsafe fn parse_user_argument(
-    args: &mut rcl_arguments_impl_t,
-    index: c_int,
-    arg: *const c_char,
-) {
+unsafe fn parse_user_argument(args: &mut rcl_arguments_impl_t, index: c_int, arg: *const c_char) {
     let rule = args.remap_rules.add(args.num_remap_rules as usize);
     if parse_remap_rule(arg, args.allocator, rule).is_ok() {
         log!(
+            rcl_parse_arguments,
             RCUTILS_LOG_SEVERITY_WARN,
             c"Found remap rule '%s'. This syntax is deprecated. Use '%s %s %s' instead.",
             arg,
@@ -848,11 +843,12 @@ unsafe fn parse_user_argument(
             arg
         );
         // 上流はここで次の引数を表示し、末尾では argv の外を読む。
-        debug!(c"Got remap rule : %s\n", arg);
+        debug!(rcl_parse_arguments, c"Got remap rule : %s\n", arg);
         args.num_remap_rules += 1;
         return;
     }
     debug!(
+        rcl_parse_arguments,
         c"Couldn't parse arg %d (%s) as a remap rule in its deprecated form. Error: %s",
         index,
         arg,
@@ -887,6 +883,7 @@ unsafe fn parse_all(args: &mut rcl_arguments_impl_t, argv: &[*const c_char]) -> 
         for flag in &FLAGS {
             if arg != flag.name && Some(arg) != flag.short {
                 debug!(
+                    rcl_parse_arguments,
                     flag.mismatch,
                     index,
                     argument,
@@ -1044,7 +1041,11 @@ pub unsafe extern "C" fn rcl_parse_arguments(
     }
     let ret = parse(&mut *arguments, core::slice::from_raw_parts(argv, argc));
     if ret != RCL_RET_OK && rcl_arguments_fini(args_output) != RCL_RET_OK {
-        log!(RCUTILS_LOG_SEVERITY_ERROR, c"Failed to fini arguments after earlier failure");
+        log!(
+            rcl_parse_arguments,
+            RCUTILS_LOG_SEVERITY_ERROR,
+            c"Failed to fini arguments after earlier failure"
+        );
     }
     ret
 }
@@ -1056,8 +1057,7 @@ unsafe fn copy_into(
     copy: &mut rcl_arguments_impl_t,
 ) -> Result<(), rcl_ret_t> {
     let allocator = copy.allocator;
-    copy.unparsed_args =
-        copy_indices(source.unparsed_args, source.num_unparsed_args, &allocator)?;
+    copy.unparsed_args = copy_indices(source.unparsed_args, source.num_unparsed_args, &allocator)?;
     copy.num_unparsed_args = source.num_unparsed_args;
     copy.unparsed_ros_args =
         copy_indices(source.unparsed_ros_args, source.num_unparsed_ros_args, &allocator)?;
@@ -1163,6 +1163,7 @@ pub unsafe extern "C" fn rcl_arguments_fini(args: *mut rcl_arguments_t) -> rcl_r
             if remap_ret != RCL_RET_OK {
                 ret = remap_ret;
                 log!(
+                    rcl_arguments_fini,
                     RCUTILS_LOG_SEVERITY_ERROR,
                     c"Failed to finalize remap rule while finalizing arguments. Continuing..."
                 );
@@ -1174,6 +1175,7 @@ pub unsafe extern "C" fn rcl_arguments_fini(args: *mut rcl_arguments_t) -> rcl_r
     if log_levels_ret != RCL_RET_OK {
         ret = log_levels_ret;
         log!(
+            rcl_arguments_fini,
             RCUTILS_LOG_SEVERITY_ERROR,
             c"Failed to finalize log levels while finalizing arguments. Continuing..."
         );

@@ -46,7 +46,7 @@ pub unsafe extern "C" fn rcl_publisher_init(
     }
     check_arg!(type_support, RCL_RET_INVALID_ARGUMENT);
     check_arg!(topic_name, RCL_RET_INVALID_ARGUMENT);
-    debug!(c"Initializing publisher for topic name '%s'", topic_name);
+    debug!(rcl_publisher_init, c"Initializing publisher for topic name '%s'", topic_name);
 
     let mut resolved = null_mut();
     let ret = rcl_node_resolve_name(node, topic_name, *allocator, false, false, &mut resolved);
@@ -66,7 +66,7 @@ unsafe fn create(
     topic_name: *const c_char,
     options: &rcl_publisher_options_t,
 ) -> rcl_ret_t {
-    debug!(c"Expanded and remapped topic name '%s'", topic_name);
+    debug!(rcl_publisher_init, c"Expanded and remapped topic name '%s'", topic_name);
     let allocator = &options.allocator;
     let implementation: *mut rcl_publisher_impl_t =
         allocator.zalloc(1, size_of::<rcl_publisher_impl_t>()).cast();
@@ -108,7 +108,7 @@ unsafe fn create(
     (*implementation).type_hash = type_hash;
     (*implementation).context = (*node).context;
     (*publisher).r#impl = implementation;
-    debug!(c"Publisher initialized");
+    debug!(rcl_publisher_init, c"Publisher initialized");
     ros_trace_rcl_publisher_init(
         publisher.cast(),
         node.cast(),
@@ -133,7 +133,7 @@ pub unsafe extern "C" fn rcl_publisher_fini(
     if !rcl_node_is_valid_except_context(node) {
         return RCL_RET_NODE_INVALID;
     }
-    debug!(c"Finalizing publisher");
+    debug!(rcl_publisher_fini, c"Finalizing publisher");
     let mut result = RCL_RET_OK;
     let implementation = (*publisher).r#impl;
     if !implementation.is_null() {
@@ -156,7 +156,7 @@ pub unsafe extern "C" fn rcl_publisher_fini(
         allocator.free(implementation.cast());
         (*publisher).r#impl = null_mut();
     }
-    debug!(c"Publisher finalized");
+    debug!(rcl_publisher_fini, c"Publisher finalized");
     result
 }
 

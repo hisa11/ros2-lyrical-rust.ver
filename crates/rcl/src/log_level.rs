@@ -119,8 +119,7 @@ pub unsafe extern "C" fn rcl_log_levels_shrink_to_size(
         (*log_levels).logger_settings = null_mut();
         (*log_levels).capacity_logger_settings = 0;
     } else if count < (*log_levels).capacity_logger_settings {
-        let shrunk =
-            allocator.realloc(settings.cast(), size_of::<rcl_logger_setting_t>() * count);
+        let shrunk = allocator.realloc(settings.cast(), size_of::<rcl_logger_setting_t>() * count);
         if shrunk.is_null() {
             return RCL_RET_BAD_ALLOC;
         }
@@ -153,6 +152,7 @@ pub unsafe extern "C" fn rcl_log_levels_add_logger_setting(
         if libc::strcmp((*setting).name, logger_name) == 0 {
             if (*setting).level != log_level {
                 debug!(
+                    rcl_log_levels_add_logger_setting,
                     c"Minimum log level of logger [%s] will be replaced from %d to %d",
                     logger_name,
                     (*setting).level,

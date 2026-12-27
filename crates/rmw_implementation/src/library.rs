@@ -35,10 +35,7 @@ unsafe fn attempt_to_load_one_rmw(name: &CStr) -> Option<rcutils_shared_library_
     let ret = rcutils_get_platform_library_name(name.as_ptr(), file_name.as_mut_ptr(), size, false);
     if ret != RCUTILS_RET_OK {
         let cause = take_error();
-        set_error_fmt!(
-            c"failed to compute shared library name due to %s",
-            cause.str.as_ptr()
-        );
+        set_error_fmt!(c"failed to compute shared library name due to %s", cause.str.as_ptr());
         return None;
     }
     let mut library = rcutils_shared_library_t::ZERO;

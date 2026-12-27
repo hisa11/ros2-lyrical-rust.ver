@@ -8,7 +8,6 @@ use core::ffi::{c_char, c_uint, c_void};
 
 use crate::interfaces::builtin_interfaces__msg__Time;
 use crate::rcl::*;
-use crate::rcutils::*;
 use crate::rmw::*;
 use crate::rosidl::*;
 
@@ -111,12 +110,11 @@ pub struct rcl_action_goal_handle_t {
     pub r#impl: *mut rcl_action_goal_handle_impl_t,
 }
 
-pub const rcl_action_qos_profile_status_default: rmw_qos_profile_t =
-    rmw_qos_profile_t {
-        depth: 1,
-        durability: RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL,
-        ..rmw_qos_profile_default
-    };
+pub const rcl_action_qos_profile_status_default: rmw_qos_profile_t = rmw_qos_profile_t {
+    depth: 1,
+    durability: RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL,
+    ..rmw_qos_profile_default
+};
 
 #[repr(C)]
 #[derive(Clone, Copy)]

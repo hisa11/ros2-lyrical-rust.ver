@@ -104,6 +104,7 @@ pub unsafe extern "C" fn rcutils_split_last(
     if ret != RCUTILS_RET_OK && rcutils_string_array_fini(string_array) != RCUTILS_RET_OK {
         let reason = rcutils_get_error_string();
         log_named!(
+            rcutils_split_last,
             RCUTILS_LOG_SEVERITY_ERROR,
             core::ptr::null(),
             c"failed to clean up on error (leaking memory): '%s'",
