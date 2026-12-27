@@ -1,4 +1,5 @@
 // パラメータファイルの読み込み。実行時にファイルを作るので外部データは要らない。
+// libs: -lrcl_yaml_param_parser -lrcutils
 #include "common.h"
 
 #include <rcl_yaml_param_parser/parser.h>

@@ -11,7 +11,7 @@ tools/dev.sh exec env NAME="$NAME" RUNS="${RUNS:-5}" OVERLAY="/ws/${OVERLAY:-tar
   out=target/bench/$NAME; mkdir -p "$out"; rm -f "$out"/*.txt
   [ -n "$BENCH_ONLY" ] || unset BENCH_ONLY
   source=$(ls bench/"$NAME".c*); compiler=gcc; [ "${source##*.}" = c ] || compiler=g++
-  if [ "$source" -nt "$out/bench" ]; then
+  if [ "$source" -nt "$out/bench" ] || [ bench/common.h -nt "$out/bench" ]; then
     includes=$(for d in /opt/ros/lyrical/include/*/; do printf -- "-I%s " "$d"; done)
     libraries=$(sed -n "s|^// libs: ||p" "$source")
     $compiler -O2 -Wno-deprecated-declarations -o "$out/bench" "$source" $includes -L/opt/ros/lyrical/lib $libraries \

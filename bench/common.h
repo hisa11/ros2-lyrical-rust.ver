@@ -26,3 +26,6 @@ static inline double now_ns(void)
       n = dt < 1e6 ? n * 10 : (unsigned long)(n * 1.3e8 / dt) + 1; \
     } \
   } while (0)
+
+// 通信を閉じずに main から戻ると、動いている RMW のスレッドと終了処理がぶつかってまれに落ちる。
+#define BENCH_EXIT() do {fflush(stdout); _exit(0);} while (0)

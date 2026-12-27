@@ -83,5 +83,5 @@ int main(void)
   BENCH("wait_20timers", WAIT(0, TIMERS));
   BENCH("wait_20subs_20timers", WAIT(SUBSCRIPTIONS, TIMERS));
   (void)ret;
-  return 0;
+  BENCH_EXIT();
 }

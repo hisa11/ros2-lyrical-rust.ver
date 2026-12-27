@@ -110,5 +110,5 @@ int main(void)
   test_msgs__action__Fibonacci_FeedbackMessage feedback;
   test_msgs__action__Fibonacci_FeedbackMessage__init(&feedback);
   BENCH("take_feedback_empty", if (rcl_action_take_feedback(&client, &feedback) == RCL_RET_OK) {exit(1);});
-  return 0;
+  BENCH_EXIT();
 }
