@@ -267,7 +267,12 @@ int main(int argc, char ** argv)
   rclcpp::init(argc, argv);
   std::string role = argc > 1 ? argv[1] : "robot";
   double seconds = argc > 2 ? std::atof(argv[2]) : 10;
-  if (role == "peer") {run_peer(seconds);} else {run_robot(seconds);}
+  try {
+    if (role == "peer") {run_peer(seconds);} else {run_robot(seconds);}
+  } catch (const std::exception &) {
+    // 初期化の途中で Ctrl-C を受けると、rclcpp はノードなどの生成で例外を投げる。止まる途中なので異常ではない。
+    if (rclcpp::ok()) {throw;}
+  }
   rclcpp::shutdown();
   std::printf("%s finished\n", role.c_str());
 }
