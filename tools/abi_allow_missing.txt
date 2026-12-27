@@ -5,3 +5,11 @@ librcutils.so gtls_rcutils_error_state
 librcutils.so gtls_rcutils_error_string
 librcutils.so gtls_rcutils_error_string_is_formatted
 librcutils.so gtls_rcutils_thread_local_initialized
+# std::shared_ptr / std::mutex の型情報。g++ が使った側の .so に弱いシンボルとして残すもので、
+# 必要な .so は自分の分を持つ。/opt/ros/lyrical の全 .so に、この .so を頼る参照が無い。
+librmw_implementation.so _ZTISt11_Mutex_baseILN9__gnu_cxx12_Lock_policyE2EE
+librmw_implementation.so _ZTISt16_Sp_counted_baseILN9__gnu_cxx12_Lock_policyE2EE
+librmw_implementation.so _ZTSSt11_Mutex_baseILN9__gnu_cxx12_Lock_policyE2EE
+librmw_implementation.so _ZTSSt16_Sp_counted_baseILN9__gnu_cxx12_Lock_policyE2EE
+librmw_implementation.so _ZTSSt19_Sp_make_shared_tag
+librmw_implementation.so _ZZNSt19_Sp_make_shared_tag5_S_tiEvE5__tag

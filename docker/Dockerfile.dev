@@ -10,6 +10,8 @@ RUN apt-get update \
       libspdlog-dev \
       libyaml-dev \
       ninja-build \
+      python3-pytest-asyncio \
+      python3-pytest-timeout \
       strace \
       valgrind \
       ros-lyrical-ament-cmake-gmock \

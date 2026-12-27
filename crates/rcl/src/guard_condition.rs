@@ -20,6 +20,8 @@ pub unsafe extern "C" fn rcl_guard_condition_init(
     rcl_guard_condition_init_from_rmw(guard_condition, null(), context, options)
 }
 
+hidden!(rcl_guard_condition_init_from_rmw);
+
 /// `rmw_guard_condition` が null なら作り、そうでなければ借りて使う（破棄は持ち主が行う）。
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rcl_guard_condition_init_from_rmw(
