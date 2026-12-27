@@ -19,6 +19,7 @@ up() {
       -v "$ROOT:/ws" -v "$HOME/.rustup:/root/.rustup:ro" -v "$HOME/.cargo:/root/.cargo" \
       -w /ws "$IMAGE" sleep infinity >/dev/null
   fi
+  docker start "$NAME" >/dev/null
   mkdir -p target/upstream
   local repo tag dir pids=()
   while read -r repo tag; do

@@ -17,6 +17,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "rcl_action"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "ros2-abi",
+]
+
+[[package]]
+name = "rcl_lifecycle"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "ros2-abi",
+]
+
+[[package]]
+name = "rcl_logging_interface"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "ros2-abi",
+]
+
+[[package]]
 name = "rcl_yaml_param_parser"
 version = "0.1.0"
 dependencies = [

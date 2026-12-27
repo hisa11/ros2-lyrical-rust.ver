@@ -404,6 +404,7 @@ unsafe extern "C" {
         path: *const c_char,
         allocator: rcutils_allocator_t,
     ) -> *mut c_char;
+    pub fn rcutils_expand_user(path: *const c_char, allocator: rcutils_allocator_t) -> *mut c_char;
     pub fn rcutils_logging_severity_level_from_string(
         severity_string: *const c_char,
         allocator: rcutils_allocator_t,

@@ -155,3 +155,114 @@ pub unsafe fn autoinit_logging(allocator: rcl_allocator_t) {
         rcutils_reset_error();
     }
 }
+
+/// 抜けるときに解放する、allocator で確保した文字列。中身は null のこともある。
+pub struct OwnedString {
+    pub value: *mut core::ffi::c_char,
+    pub allocator: rcl_allocator_t,
+}
+
+impl OwnedString {
+    pub fn empty(allocator: rcl_allocator_t) -> Self {
+        Self { value: null_mut(), allocator }
+    }
+
+    pub unsafe fn get(&self) -> Option<&CStr> {
+        (!self.value.is_null()).then(|| CStr::from_ptr(self.value))
+    }
+}
+
+impl Drop for OwnedString {
+    fn drop(&mut self) {
+        // SAFETY: `value` は null か、同じ allocator で確保したもの。
+        unsafe { self.allocator.free(self.value.cast()) }
+    }
+}
+
+/// ノードの型一覧を守るロック。
+///
+/// 一覧から取り出した型記述は、最後の登録が消えると解放される。`~/get_type_description` の応答を
+/// 作る間に別のスレッドが端点を破棄しても困らないよう、取り出しから複製までをまとめて守る。
+/// その間に一覧の関数を呼ぶので、再入できる mutex にする。
+pub struct TypeCacheGuard(());
+
+struct RecursiveMutex(core::cell::UnsafeCell<ros2_abi::libc::pthread_mutex_t>);
+// SAFETY: pthread の関数を通してしか触らない。
+unsafe impl Sync for RecursiveMutex {}
+
+static TYPE_CACHE: RecursiveMutex = RecursiveMutex(core::cell::UnsafeCell::new(
+    ros2_abi::libc::PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP,
+));
+
+pub fn lock_type_cache() -> TypeCacheGuard {
+    // SAFETY: 静的に初期化済みで、破棄しない。
+    unsafe { ros2_abi::libc::pthread_mutex_lock(TYPE_CACHE.0.get()) };
+    TypeCacheGuard(())
+}
+
+impl Drop for TypeCacheGuard {
+    fn drop(&mut self) {
+        // SAFETY: このスレッドが `lock_type_cache` で取ったもの。
+        unsafe { ros2_abi::libc::pthread_mutex_unlock(TYPE_CACHE.0.get()) };
+    }
+}
+
+/// 使用中の対象と、使っているスレッドの一覧。ロックの中に置く。
+///
+/// ログの出力先は、ロックを持ったまま呼ぶと固まりうる（パブリッシュの中からログが出て、同じ
+/// ハンドラに戻ってくる）。そこで使う前にここへ書いてロックを離し、片付ける側は、他のスレッドの分が
+/// 消えるのを待つ。自分のスレッドの分は、待っても消えないので数えない。
+pub struct Users(Vec<(usize, ros2_abi::libc::pthread_t)>);
+
+pub fn current_thread() -> ros2_abi::libc::pthread_t {
+    // SAFETY: 引数も前提も無い。
+    unsafe { ros2_abi::libc::pthread_self() }
+}
+
+impl Users {
+    pub const fn new() -> Self {
+        Self(Vec::new())
+    }
+
+    pub fn enter(&mut self, target: usize) {
+        self.0.push((target, current_thread()));
+    }
+
+    pub fn leave(&mut self, target: usize) {
+        let user = (target, current_thread());
+        if let Some(position) = self.0.iter().position(|entry| *entry == user) {
+            self.0.swap_remove(position);
+        }
+    }
+
+    pub fn used_elsewhere(&self, target: usize) -> bool {
+        self.0.iter().any(|(used, thread)| *used == target && *thread != current_thread())
+    }
+}
+
+/// ログ1件の整形に使うスタック上の領域。
+pub type LineStorage = core::mem::MaybeUninit<[core::ffi::c_char; 1024]>;
+
+/// `storage` を使い、足りなくなったら `allocator` で確保する空の文字列。
+pub unsafe fn line_buffer(
+    storage: &mut LineStorage,
+    allocator: rcl_allocator_t,
+) -> rcutils_char_array_t {
+    let buffer: *mut core::ffi::c_char = storage.as_mut_ptr().cast();
+    *buffer = 0;
+    rcutils_char_array_t {
+        buffer,
+        owns_buffer: false,
+        buffer_length: 0,
+        buffer_capacity: size_of::<LineStorage>(),
+        allocator,
+    }
+}
+
+/// ログの出力中の失敗はログに出せないので、標準エラーに書いてエラー状態を消す。
+pub unsafe fn report_failure(what: &CStr) {
+    write_stderr!(what);
+    print_error();
+    rcutils_reset_error();
+    write_stderr!(c"\n");
+}

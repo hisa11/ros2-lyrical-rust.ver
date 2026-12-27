@@ -5,3 +5,7 @@ ros2/rmw 7.10.3
 ros2/rmw_implementation 3.1.8
 ros2/rosidl 5.2.3
 ros2/rcl_logging 3.4.1
+# テストだけを使う（本体は apt のバイナリ）
+ros2/rclpy 10.0.12
+ros2/ros2cli 0.40.11
+ros2/rclcpp 32.0.7
