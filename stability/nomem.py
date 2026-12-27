@@ -68,6 +68,8 @@ places = {"c": collections.Counter(), "rust": collections.Counter()}
 jobs = [(variant, operation) for operation in operations for variant in ("c", "rust")]
 with concurrent.futures.ThreadPoolExecutor(int(os.environ.get("JOBS", "3"))) as pool:
     results = list(pool.map(lambda job: run(*job[1], 1 + job[0]), enumerate(jobs)))
+# 落ちたプロセスが残した共有メモリを片付ける。何千回も落とすので、放っておくと /dev/shm が満杯になり、ほかの試験が失敗する
+subprocess.run(["fastdds", "shm", "clean"], capture_output=True)
 total = {"c": collections.Counter(), "rust": collections.Counter()}
 for variant, operation, counts, crashes, tried in results:
     total[variant].update(counts)
