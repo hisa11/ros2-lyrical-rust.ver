@@ -68,7 +68,7 @@ C版（apt の公式バイナリ）を正解とし、同じテストバイナリ
 | rclcpp・rclcpp_action の上流テスト | 1579 通過 | 1577 通過、2 失敗（1つのテストで、下の競合） |
 | rclpy の上流テスト（`tools/pytest_upstream.sh`） | 710 通過、2 失敗 | 710 通過、2 失敗（C版と同じ `test_destruction_order`） |
 | ros2cli の上流テスト（12パッケージ） | 187 通過、2 失敗 | 187 通過、2 失敗（C版と同じ。テストが pytest 自身の引数を読むため） |
-| 不具合の再現（`tools/regress.sh`） | 58項目中 50項目が失敗 | 58項目とも正常 |
+| 不具合の再現（`tools/regress.sh`） | 60項目中 52項目が失敗 | 60項目とも正常 |
 | 混在した通信（`tools/integration.sh`。3 RMW × 11シナリオ × Rust同士・C→Rust・Rust→C） | — | 99通りとも正常 |
 | 乱数入力でC版と比較（`tools/fuzz.sh`。YAML 約300万件とトピック名） | — | 差は意図した修正だけ。異常終了0 |
 
