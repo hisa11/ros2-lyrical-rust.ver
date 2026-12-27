@@ -1,7 +1,8 @@
 """操作 × 失敗させる確保の番号 を総当たりし、C版とRust版の終わり方を並べる。
 
-    tools/dev.sh exec python3 stability/nomem.py [core|any] [操作...]
+    tools/dev.sh exec python3 stability/nomem.py [core|any|first] [操作...]
 core: 置き換えた9ライブラリが直接行う確保だけ。any: rclcpp・RMW・libstdc++ も含む全部。
+first: core と同じ確保を、プロセスで最初の1回の操作で失敗させる（毎回起動し直す）。
 """
 import collections
 import concurrent.futures
@@ -21,7 +22,7 @@ def run(variant, operation, domain):
     if variant == "rust":
         env["LD_LIBRARY_PATH"] = OVERLAY + ":" + env["LD_LIBRARY_PATH"]
     counts, crashes, n = collections.Counter(), [], 1
-    for _ in range(400):
+    for _ in range(4000 if scope == "first" else 400):
         with open(f"{BIN}/out/nomem-{variant}-{scope}-{operation}.err", "a") as errors:
             try:
                 process = subprocess.run([f"{BIN}/nomem", scope, operation, str(n)], env=env, text=True, errors="replace",
@@ -37,6 +38,9 @@ def run(variant, operation, domain):
         if not begun:
             crashes.append((n, f"no output, exit {code}"))
             return variant, operation, counts, crashes, n
+        if scope == "first" and code == 0:
+            n = begun[-1] + 1
+            continue
         how = code if isinstance(code, str) else signal.Signals(-code).name if code < 0 else f"exit {code}"
         crashes.append((begun[-1], how))
         counts[how] += 1

@@ -215,11 +215,28 @@ pub unsafe extern "C-unwind" fn rcl_send_service_event_message(
         .event_message_create_handle_function
         .map_or(null_mut(), |create| create(&info, &mut allocator, request, response));
     check_null_msg!(message, c"service_introspection_message is NULL", RCL_RET_ERROR);
-    let ret = rcl_publish(event_publisher.publisher, message, null_mut());
-    if let Some(destroy) = type_support.event_message_destroy_handle_function {
-        destroy(message, &mut allocator);
+    let message = EventMessage {
+        message,
+        destroy: type_support.event_message_destroy_handle_function,
+        allocator,
+    };
+    rcl_publish(event_publisher.publisher, message.message, null_mut())
+}
+
+/// 送るイベント。送信の途中で RMW の例外が通り抜けても解放する。
+struct EventMessage {
+    message: *mut c_void,
+    destroy: rosidl_event_message_destroy_handle_function_function,
+    allocator: rcutils_allocator_t,
+}
+
+impl Drop for EventMessage {
+    fn drop(&mut self) {
+        if let Some(destroy) = self.destroy {
+            // SAFETY: 同じ型の作る側の関数が、同じアロケータで作ったもの。
+            unsafe { destroy(self.message, &mut self.allocator) };
+        }
     }
-    ret
 }
 
 #[unsafe(no_mangle)]

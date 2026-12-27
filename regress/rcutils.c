@@ -2,6 +2,8 @@
 // 後ろのほうの項目は、上流は正しいが移植の途中で一度壊したもの。
 // 使い方: rcutils <項目名>   直っていれば "ok"、上流の不具合が出れば "bug: ..." を出す（クラッシュもありうる）。
 // libs: -lrcutils
+#include <signal.h>
+#include <sys/time.h>
 #include <rcutils/cmdline_parser.h>
 #include <rcutils/filesystem.h>
 #include <rcutils/process.h>
@@ -281,6 +283,38 @@ static void terminator_in_message(void)
   puts(read(ends[0], text, sizeof(text)) == 4 && !strcmp(text, "<a>\n") ? "ok" : "bug: printed past the end");
 }
 
+static void shut_down_and_exit(int number)
+{
+  (void)number;
+  (void)!rcutils_logging_shutdown();
+  _exit(0);
+}
+
+// ロガーのレベルを読んでいる最中に割り込んだハンドラが、ログを終了する。子プロセスで60回。
+static void shutdown_from_signal_while_reading(void)
+{
+  OK(rcutils_logging_initialize());
+  OK(rcutils_logging_set_logger_level("a.b.c", RCUTILS_LOG_SEVERITY_WARN));
+  signal(SIGALRM, shut_down_and_exit);
+  int stuck = 0;
+  for (int i = 0; i < 60 && stuck < 3; i++) {
+    pid_t child = fork();
+    if (child == 0) {
+      struct itimerval once = {{0, 0}, {0, 200 + i % 100}};
+      setitimer(ITIMER_REAL, &once, NULL);
+      for (;;) {(void)rcutils_logging_get_logger_effective_level("a.b.c.d.e.f");}
+    }
+    int waited = 0;
+    while (waitpid(child, NULL, WNOHANG) == 0 && waited++ < 2000) {usleep(1000);}
+    if (waited > 2000) {
+      stuck++;
+      kill(child, SIGKILL);
+      waitpid(child, NULL, 0);
+    }
+  }
+  puts(stuck ? "bug: never returned" : "ok");
+}
+
 static const case_t CASES[] = {
   {"concurrent_logger_levels", concurrent_logger_levels},
   {"unknown_escape", unknown_escape},
@@ -300,6 +334,7 @@ static const case_t CASES[] = {
   {"fork_while_changing_levels", fork_while_changing_levels},
   {"allocator_that_logs", allocator_that_logs},
   {"terminator_in_message", terminator_in_message},
+  {"shutdown_from_signal_while_reading", shutdown_from_signal_while_reading},
 };
 
 int main(int argc, char ** argv)

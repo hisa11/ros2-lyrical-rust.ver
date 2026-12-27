@@ -380,11 +380,8 @@ struct Writer {
 // SAFETY: 指す先は、このロックの下で管理する確保済み領域。
 unsafe impl Send for Writer {}
 
-static WRITER: Mutex<Writer> = Mutex::new(Writer {
-    allocator: rcutils_allocator_t::ZERO,
-    generation: 0,
-    retired: null_mut(),
-});
+static WRITER: Mutex<Writer> =
+    Mutex::new(Writer { allocator: rcutils_allocator_t::ZERO, generation: 0, retired: null_mut() });
 
 impl Writer {
     fn levels(&self) -> Option<Levels> {
@@ -421,7 +418,8 @@ static READERS: AtomicUsize = AtomicUsize::new(0);
 ///
 /// 数えてから番地を読む。書き手は番地を差し替えてから数を見る（どちらも `SeqCst`）。
 /// 書き手が0を見たなら、あとから来る読み手は必ず新しい番地を読む。
-/// 持ったままユーザのコードを呼ばないこと。
+/// 持ったままユーザのコードを呼ばないこと。渡された文字列を読むのも、持つ前に済ませる
+/// （不正な番地なら、そこで SIGSEGV のハンドラが割り込む）。
 struct Reading(());
 
 impl Reading {
@@ -446,16 +444,27 @@ impl Reading {
 
 impl Drop for Reading {
     fn drop(&mut self) {
-        READERS.fetch_sub(1, Ordering::Release);
+        if READERS.fetch_sub(1, Ordering::Release) == 0 {
+            // 読んでいる途中に割り込んだシグナルハンドラの中で `fork` した子だけがここを通る。
+            // 数は `release_in_child` で0に戻してある。
+            READERS.fetch_add(1, Ordering::Relaxed);
+        }
     }
 }
 
 /// 差し替える前の表や設定を見ている読み手がいなくなるまで待つ。初期化と終了だけが使う。
-fn wait_for_readers() {
-    let mut tries = 0;
-    while READERS.load(Ordering::SeqCst) != 0 {
-        if tries < 1000 {
-            tries += 1;
+///
+/// 0.1秒ほど待っても残っていれば `false`。読み手が、割り込んだシグナルハンドラの中からここを呼んだ
+/// 自分自身のことがあり、待ち続けても終わらない。
+#[must_use]
+fn wait_for_readers() -> bool {
+    const SPINS: u32 = 1000;
+    const SLEEPS: u32 = 1000;
+    for tries in 0..SPINS + SLEEPS {
+        if READERS.load(Ordering::SeqCst) == 0 {
+            return true;
+        }
+        if tries < SPINS {
             core::hint::spin_loop();
         } else {
             // 優先度の低い読み手に順番を渡すため、譲るのではなく眠る。
@@ -463,6 +472,7 @@ fn wait_for_readers() {
             unsafe { libc::usleep(50) };
         }
     }
+    false
 }
 
 fn lock_writer() -> MutexGuard<'static, Writer> {
@@ -803,12 +813,14 @@ impl Published {
         }
     }
 
-    /// 見ている読み手がいなくなるのを待って解放する。
+    /// 見ている読み手がいなくなるのを待って解放する。いなくならなければ、解放せずに残す。
     unsafe fn release(self, allocator: &rcutils_allocator_t) {
         if self.config.is_null() && self.levels.is_null() {
             return;
         }
-        wait_for_readers();
+        if !wait_for_readers() {
+            return;
+        }
         if !self.config.is_null() {
             drop(Arc::from_raw(self.config));
         }
@@ -943,9 +955,10 @@ pub unsafe extern "C-unwind" fn rcutils_logging_get_logger_effective_level(
     if name.is_null() {
         return -1;
     }
+    let key = bytes(name);
     let level = {
         let reading = Reading::start();
-        reading.levels().map(|levels| levels.effective(bytes(name)))
+        reading.levels().map(|levels| levels.effective(key))
     };
     match level {
         Some(level) => level.unwrap_or_else(|| DEFAULT_LOGGER_LEVEL.load(Ordering::Relaxed)),

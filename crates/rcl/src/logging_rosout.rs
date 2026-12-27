@@ -6,10 +6,13 @@
 //! 前提にしている。ここでは囲まれていなくても壊れないよう、表をロックの中に置く。
 //!
 //! パブリッシャを作る・使う・破棄する間はロックを離す。どれもログを出し、同じハンドラに戻りうるため。
-//! 代わりに `State::in_use` に書いておき、破棄する側は使い終わるのを待つ。
+//! 代わりに `State::in_use` か `State::finalizing` に書いておき、破棄する側は使い終わるのを待つ。
+//!
+//! どの列も、伸ばすのは失敗を返せる所だけ。動いている最中にメモリが足りなくなっても、止まらずに続ける。
 use core::ffi::{CStr, VaList, c_char, c_int, c_void};
 use core::mem::MaybeUninit;
 use core::ptr::{null, null_mut};
+use std::collections::TryReserveError;
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 
 use ros2_abi::interfaces::*;
@@ -46,10 +49,18 @@ struct State {
     /// 表から外れたが、まだ破棄していないパブリッシャ。同じロガー名の別のノードが先に終わると残る。
     /// 持ち主のノードが終わるときに破棄する。
     orphans: Vec<Entry>,
-    /// ログを出している最中のパブリッシャ（`impl`）と、パブリッシャを破棄している最中のノード。
-    /// 複数のスレッドが使っていれば、その数だけ入る。
+    /// ログを出している最中のパブリッシャ（`impl`）。複数のスレッドが使っていれば、その数だけ入る。
     in_use: Vec<Use>,
+    /// パブリッシャを破棄している最中のノード。
+    finalizing: Vec<Use>,
+    /// 登録してから、破棄し終わるまでのパブリッシャの数。
+    /// `orphans` と `finalizing` にはこの数を超えて入らないので、登録のときに場所を取っておけば、
+    /// 失敗を返せない破棄の途中で確保せずに済む。
+    publishers: usize,
 }
+
+/// 同時にログを出すスレッドの数。超えたら伸ばす。
+const EXPECTED_LOGGING_THREADS: usize = 16;
 
 #[derive(Clone, Copy, PartialEq)]
 struct Use {
@@ -63,7 +74,7 @@ impl Use {
         Self { target, thread: unsafe { pthread_self() } }
     }
 }
-// SAFETY: 指す先は、ロックの中か、`in_use` に書いてある間だけ触る。
+// SAFETY: 指す先は、ロックの中か、`in_use` か `finalizing` に書いてある間だけ触る。
 unsafe impl Send for State {}
 
 static STATE: Mutex<State> = Mutex::new(State {
@@ -73,8 +84,10 @@ static STATE: Mutex<State> = Mutex::new(State {
     allocator: rcutils_allocator_t::ZERO,
     orphans: Vec::new(),
     in_use: Vec::new(),
+    finalizing: Vec::new(),
+    publishers: 0,
 });
-/// `in_use` が減った。
+/// `in_use` か `finalizing` が減った。
 static RELEASED: Condvar = Condvar::new();
 
 fn lock() -> MutexGuard<'static, State> {
@@ -97,6 +110,7 @@ pub unsafe fn after_fork(in_child: bool) {
         // ほかのスレッドは子にいないので、使い終わることがない。
         let this_thread = pthread_self();
         state.in_use.retain(|used| used.thread == this_thread);
+        state.finalizing.retain(|used| used.thread == this_thread);
     }
 }
 
@@ -105,7 +119,8 @@ pub unsafe fn after_fork(in_child: bool) {
 /// 自分が使っている分は待たない。`/rosout` へ送る途中でここへ来た場合で、待っても終わらない。
 fn wait_unused(mut state: MutexGuard<'static, State>, target: usize) -> MutexGuard<'static, State> {
     let own = Use::by_this_thread(target);
-    while state.in_use.iter().any(|used| used.target == target && *used != own) {
+    let others = |used: &Use| used.target == target && *used != own;
+    while state.in_use.iter().chain(&state.finalizing).any(others) {
         state = RELEASED.wait(state).unwrap_or_else(PoisonError::into_inner);
     }
     state
@@ -165,13 +180,37 @@ unsafe fn init_map(
     ))
 }
 
+/// 場所を取ってある列に加える。確保しないので、失敗しない。
+fn push_reserved<T>(list: &mut Vec<T>, value: T) {
+    debug_assert!(list.len() < list.capacity());
+    if list.len() < list.capacity() {
+        list.push(value);
+    }
+}
+
+/// 当てはまるものを1つ取り出す。順番は変わる。
+fn take_one<T>(list: &mut Vec<T>, matches: impl FnMut(&T) -> bool) -> Option<T> {
+    let position = list.iter().position(matches)?;
+    let last = list.pop()?;
+    Some(match list.get_mut(position) {
+        Some(found) => core::mem::replace(found, last),
+        None => last,
+    })
+}
+
+/// `uses` から、このスレッドの分を1つ外す。
+fn release(uses: &mut Vec<Use>, target: usize) {
+    let own = Use::by_this_thread(target);
+    take_one(uses, |used| *used == own);
+    RELEASED.notify_all();
+}
+
 impl State {
-    fn release(&mut self, target: usize) {
-        let own = Use::by_this_thread(target);
-        if let Some(position) = self.in_use.iter().position(|used| *used == own) {
-            self.in_use.swap_remove(position);
-        }
-        RELEASED.notify_all();
+    /// パブリッシャを1つ登録する前に、破棄するときに要る場所を取っておく。
+    fn reserve_for_publisher(&mut self) -> Result<(), TryReserveError> {
+        let wanted = self.publishers + 1;
+        self.orphans.try_reserve(wanted.saturating_sub(self.orphans.len()))?;
+        self.finalizing.try_reserve(wanted.saturating_sub(self.finalizing.len()))
     }
 
     unsafe fn drop_sublogger(&mut self, name: *const c_char) -> rcutils_ret_t {
@@ -223,18 +262,39 @@ impl State {
     }
 }
 
+/// 生きている間は、ノードが破棄されない。RMW の例外が通り抜けても外れる。
+struct Finalizing {
+    node: usize,
+}
+
+impl Finalizing {
+    fn start(state: &mut State, node: *mut rcl_node_t) -> Self {
+        let node = node as usize;
+        // 場所は `reserve_for_publisher` で取ってある。
+        push_reserved(&mut state.finalizing, Use::by_this_thread(node));
+        Self { node }
+    }
+}
+
+impl Drop for Finalizing {
+    fn drop(&mut self) {
+        let mut state = lock();
+        release(&mut state.finalizing, self.node);
+        state.publishers = state.publishers.saturating_sub(1);
+    }
+}
+
 /// 表から外したパブリッシャを破棄する。その間はロックを離す。
 unsafe fn finalize(
     mut state: MutexGuard<'static, State>,
     mut entry: Entry,
 ) -> (MutexGuard<'static, State>, rcl_ret_t) {
     // 待っている間にも、表に無いのを見た別のスレッドがノードを解放しうるので、先に書く。
-    state.in_use.push(Use::by_this_thread(entry.node as usize));
+    let finalizing = Finalizing::start(&mut state, entry.node);
     drop(wait_unused(state, entry.publisher.r#impl as usize));
     let ret = rcl_publisher_fini(&mut entry.publisher, entry.node);
-    let mut state = lock();
-    state.release(entry.node as usize);
-    (state, ret)
+    drop(finalizing);
+    (lock(), ret)
 }
 
 #[unsafe(no_mangle)]
@@ -245,6 +305,10 @@ pub unsafe extern "C-unwind" fn rcl_logging_rosout_init(
     let mut state = lock();
     if state.initialized {
         return RCL_RET_OK;
+    }
+    if state.in_use.try_reserve(EXPECTED_LOGGING_THREADS).is_err() {
+        set_error!(c"Failed to allocate memory for the rosout publishers.");
+        return RCL_RET_BAD_ALLOC;
     }
     let ret = init_map(&mut state.loggers, size_of::<Entry>(), allocator);
     if ret != RCL_RET_OK {
@@ -346,8 +410,12 @@ pub unsafe extern "C-unwind" fn rcl_logging_rosout_init_publisher_for_node(
     let overtaken = !finished && contains(&state.loggers, logger_name);
     let ret = if finished || overtaken {
         RCUTILS_RET_OK
+    } else if state.reserve_for_publisher().is_err() {
+        RCUTILS_RET_BAD_ALLOC
     } else {
-        set(&mut state.loggers, logger_name, &entry)
+        let ret = set(&mut state.loggers, logger_name, &entry);
+        state.publishers += (ret == RCUTILS_RET_OK) as usize;
+        ret
     };
     drop(state);
     if ret != RCUTILS_RET_OK {
@@ -386,11 +454,11 @@ pub unsafe extern "C-unwind" fn rcl_logging_rosout_fini_publisher_for_node(
         // 同じロガー名の別のノードが登録したものでも外す（警告のとおり、その名前のログはここで止まる）。
         // 破棄は持ち主が終わるときに行う。
         state.remove_entries(entry.node);
-        state.orphans.push(entry);
+        // 場所は登録のときに取ってある。
+        push_reserved(&mut state.orphans, entry);
     }
     let mut result = RCL_RET_OK;
-    while let Some(position) = state.orphans.iter().position(|orphan| orphan.node == node) {
-        let orphan = state.orphans.swap_remove(position);
+    while let Some(orphan) = take_one(&mut state.orphans, |orphan| orphan.node == node) {
         let ret;
         (state, ret) = finalize(state, orphan);
         if result == RCL_RET_OK {
@@ -418,14 +486,16 @@ impl InUse {
             return None;
         }
         let entry: Entry = get(&state.loggers, logger_name).ok()?;
-        state.in_use.push(Use::by_this_thread(entry.publisher.r#impl as usize));
+        // 書く場所が取れないほどメモリが無ければ、このログは `/rosout` に出さない。
+        state.in_use.try_reserve(1).ok()?;
+        push_reserved(&mut state.in_use, Use::by_this_thread(entry.publisher.r#impl as usize));
         Some(Self { entry, allocator: state.allocator })
     }
 }
 
 impl Drop for InUse {
     fn drop(&mut self) {
-        lock().release(self.entry.publisher.r#impl as usize);
+        release(&mut lock().in_use, self.entry.publisher.r#impl as usize);
     }
 }
 
@@ -499,6 +569,32 @@ unsafe fn full_sublogger_name(
     Ok(OwnedString { value, allocator })
 }
 
+/// 子ロガーを加える途中。加え終わらなければ、表から外してから名前を解放する。
+///
+/// 表は名前の番地だけを持つ。アロケータやログの出力から例外が通り抜けても、解放した名前を表に残さない。
+struct AddingSublogger {
+    state: MutexGuard<'static, State>,
+    name: *mut c_char,
+    finished: bool,
+}
+
+impl Drop for AddingSublogger {
+    fn drop(&mut self) {
+        if self.finished {
+            return;
+        }
+        // SAFETY: `name` はまだ解放していない。表に無い名前を外しても何も起きない。
+        unsafe {
+            if unset(&mut self.state.loggers, self.name) != RCUTILS_RET_OK
+                || unset(&mut self.state.subloggers, self.name) != RCUTILS_RET_OK
+            {
+                report_failure(c"failed to unset hashmap: ");
+            }
+            self.state.allocator.free(self.name.cast());
+        }
+    }
+}
+
 #[unsafe(no_mangle)]
 pub unsafe extern "C-unwind" fn rcl_logging_rosout_add_sublogger(
     logger_name: *const c_char,
@@ -540,20 +636,19 @@ pub unsafe extern "C-unwind" fn rcl_logging_rosout_add_sublogger(
         return rcl_convert_rcutils_ret_to_rcl_ret(ret);
     }
 
-    let ret = set(&mut state.loggers, name, &entry);
+    full_name.value = null_mut();
+    let mut adding = AddingSublogger { state, name, finished: false };
+    let ret = set(&mut adding.state.loggers, name, &entry);
     if ret != RCUTILS_RET_OK {
         set_error_fmt!(c"Failed to add publisher to map for logger '%s'.", name);
         return rcl_convert_rcutils_ret_to_rcl_ret(ret);
     }
-    let ret = set(&mut state.subloggers, name, &Sublogger { name, count: 1 });
+    let ret = set(&mut adding.state.subloggers, name, &Sublogger { name, count: 1 });
     if ret != RCUTILS_RET_OK {
-        if unset(&mut state.loggers, name) != RCUTILS_RET_OK {
-            report_failure(c"failed to unset hashmap: ");
-        }
         return rcl_convert_rcutils_ret_to_rcl_ret(ret);
     }
     // 名前の持ち主は表に移った。
-    full_name.value = null_mut();
+    adding.finished = true;
     RCL_RET_OK
 }
 

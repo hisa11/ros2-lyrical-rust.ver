@@ -1,5 +1,6 @@
 // 動いている最中の操作ごとに、「n回目のメモリ確保だけ失敗」を n=1 から順に全部試す。
-//   nomem <core|any> <操作> <最初のn>   （allocfail.so を LD_PRELOAD しておく）
+//   nomem <core|any|first> <操作> <最初のn>   （allocfail.so を LD_PRELOAD しておく）
+//   first は、プロセスで最初の1回の操作で失敗させて終わる（core と同じ範囲の確保）。最初だけの確保があるため。
 // 1行ずつ "begin <n>" → "<結果>" を出すので、落ちたときは最後の begin で場所が分かる。
 // 失敗のあと、失敗なしで同じ操作がまたできるかも確かめる。
 // libs: -lrclcpp -lrclcpp_action -lrclcpp_lifecycle -lrcl_action -lrcl_lifecycle -llibstatistics_collector -ltracetools -lrcl -lrmw -lrcutils -lrosidl_runtime_c -lrcl_interfaces__rosidl_typesupport_cpp -lstd_msgs__rosidl_typesupport_cpp -lexample_interfaces__rosidl_typesupport_cpp -lstatistics_msgs__rosidl_typesupport_cpp -llifecycle_msgs__rosidl_typesupport_cpp -laction_msgs__rosidl_typesupport_cpp -ldl
@@ -39,8 +40,8 @@ int main(int argc, char ** argv)
 {
   arm = reinterpret_cast<void (*)(long, int)>(dlsym(RTLD_DEFAULT, "allocfail_arm"));
   disarm = reinterpret_cast<long (*)()>(dlsym(RTLD_DEFAULT, "allocfail_disarm"));
-  if (argc < 4 || !arm) {std::fprintf(stderr, "usage: LD_PRELOAD=allocfail.so nomem core|any operation n\n"); return 2;}
-  const bool core = std::string(argv[1]) == "core";
+  if (argc < 4 || !arm) {std::fprintf(stderr, "usage: LD_PRELOAD=allocfail.so nomem core|any|first operation n\n"); return 2;}
+  const bool first = std::string(argv[1]) == "first", core = first || std::string(argv[1]) == "core";
   const std::string name = argv[2];
   rclcpp::init(0, nullptr);
 
@@ -131,7 +132,7 @@ int main(int argc, char ** argv)
     _exit(0);
   }
   auto & operation = operations.at(name);
-  for (int warm = 0; warm < 20; warm++) {operation.prepare(); operation.act();}
+  for (int warm = 0; warm < 20 && !first; warm++) {operation.prepare(); operation.act();}
   if (std::getenv("NOMEM_WAIT")) {::sleep(5);}  // デバッガを付ける間
   for (long n = std::atol(argv[3]);; n++) {
     std::printf("begin %ld\n", n);
@@ -154,5 +155,6 @@ int main(int argc, char ** argv)
     }
     std::printf("%s%s\n", result.c_str(), tries == 5 ? " not-recovered" : "");
     std::fflush(stdout);
+    if (first) {_exit(0);}
   }
 }

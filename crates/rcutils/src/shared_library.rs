@@ -8,6 +8,12 @@ use ros2_abi::{
 
 use crate::strings::{rcutils_snprintf, rcutils_strdup};
 
+// 読み込むライブラリの静的変数の初期化と後始末が、C++ の例外を投げうる。
+unsafe extern "C-unwind" {
+    fn dlopen(file: *const c_char, mode: c_int) -> *mut c_void;
+    fn dlclose(handle: *mut c_void) -> c_int;
+}
+
 /// `struct link_map` の公開部分（`<link.h>`）。`l_name` だけを読む。
 #[repr(C)]
 struct LinkMap {
@@ -42,7 +48,7 @@ pub unsafe extern "C-unwind" fn rcutils_load_shared_library(
     (*lib).allocator = allocator;
 
     // パスの解決は動的リンカに任せ、得られたハンドルから実際のパスを引く。
-    let handle = libc::dlopen(library_path, libc::RTLD_LAZY);
+    let handle = dlopen(library_path, libc::RTLD_LAZY);
     if handle.is_null() {
         set_error_fmt!(c"dlopen error: %s", libc::dlerror());
         return RCUTILS_RET_ERROR;
@@ -60,7 +66,7 @@ pub unsafe extern "C-unwind" fn rcutils_load_shared_library(
         set_error!(c"unable to allocate memory");
         RCUTILS_RET_BAD_ALLOC
     };
-    if libc::dlclose(handle) != 0 {
+    if dlclose(handle) != 0 {
         write_stderr_fmt!(c"dlclose error: %s\n", libc::dlerror());
     }
     ret
@@ -120,7 +126,7 @@ pub unsafe extern "C-unwind" fn rcutils_unload_shared_library(
     let allocator = (*lib).allocator;
     check_allocator!(&allocator, RCUTILS_RET_INVALID_ARGUMENT);
     let mut ret = RCUTILS_RET_OK;
-    if libc::dlclose((*lib).lib_pointer) != 0 {
+    if dlclose((*lib).lib_pointer) != 0 {
         set_error_fmt!(c"dlclose error: %s", libc::dlerror());
         ret = RCUTILS_RET_ERROR;
     }

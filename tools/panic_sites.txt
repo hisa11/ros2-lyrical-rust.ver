@@ -1,8 +1,9 @@
 # 配布用 .so に残る、panic / abort に届く場所。`tools/panic_sites.py --check` がこの一覧に無いものを見つけたら失敗する。
 # 書式: <ファイル> | <ソースの行>  # <使用中に落ちない理由>
 #
-# どれもプロセスで最初の1回だけ通る初期化の中で、届くのはメモリの確保に失敗したときだけ。
-# 使用中に通る経路（publish / take / wait / timer / ログ / action / パラメータ）には1つも残さない。
+# 使用中に通る経路（publish / take / wait / timer / ログ / action / パラメータ）で起きうるものは1つも残さない。
+#
+# 1. プロセスで最初の1回だけ通る初期化の中。届くのはメモリの確保に失敗したときだけ。
 crates/rcutils/src/logging.rs | let mut out = Vec::with_capacity(raw.len());  # ログの初期化（書式は最大2047バイト）
 crates/rcutils/src/logging.rs | Arc::new(Config { allocator: *allocator, format: format_from_env(), stream, colorize });  # ログの初期化
 crates/rmw_implementation/src/ament_index.rs | return Err(c"Environment variable 'AMENT_PREFIX_PATH' is not set or empty".into());  # RMW を探す間
@@ -12,3 +13,28 @@ crates/rmw_implementation/src/ament_index.rs | .concat();  # RMW を探す間
 crates/rmw_implementation/src/ament_index.rs | CString::new(text).unwrap_or_default()  # RMW を探す間
 crates/rmw_implementation/src/library.rs | let loaded = Box::into_raw(Box::new(load_library()?));  # RMW を読み込むとき
 crates/rmw_implementation/src/library.rs | let requested = CStr::from_ptr(requested).to_owned();  # RMW を読み込むとき
+crates/rmw_implementation/src/ament_index.rs | let prefixes = std::env::var_os("AMENT_PREFIX_PATH").unwrap_or_default();  # RMW を探す間
+crates/rmw_implementation/src/ament_index.rs | let index = prefix.join("share/ament_index/resource_index").join(resource_type);  # RMW を探す間
+crates/rmw_implementation/src/ament_index.rs | let entries = fs::read_dir(&index).map_err(|e| {  # RMW を探す間
+crates/rmw_implementation/src/ament_index.rs | for entry in entries {  # RMW を探す間
+crates/rmw_implementation/src/ament_index.rs | let name: OsString = entry.file_name();  # RMW を探す間
+crates/rmw_implementation/src/ament_index.rs | if is_directory(&entry.path())? || name.as_bytes().starts_with(b".") {  # RMW を探す間
+crates/rmw_implementation/src/ament_index.rs | } of resources_by_name  # RMW を探す間
+crates/rmw_implementation/src/ament_index.rs | } of resources_by_name  # RMW を探す間
+crates/rmw_implementation/src/ament_index.rs | match fs::metadata(path) {  # RMW を探す間
+crates/rmw_implementation/src/library.rs | for name in resources_by_name("rmw_typesupport").map_err(LoadError::Exception)? {  # RMW を探す間
+crates/rmw_implementation/src/library.rs | } of load_library  # RMW を探す間
+crates/rcutils/src/logging.rs | out.push(b'\\');  # ログの初期化（書式の解析）
+crates/rcutils/src/logging.rs | out.push(byte);  # ログの初期化（書式の解析）
+crates/rcutils/src/logging.rs | parts.push(Part::Literal { start: literal, end: open });  # ログの初期化（書式の解析）
+crates/rcutils/src/logging.rs | parts.push(*part);  # ログの初期化（書式の解析）
+crates/rcutils/src/logging.rs | parts.push(Part::Literal { start: literal, end: text.len() });  # ログの初期化（書式の解析）
+#
+# 2. std が自分の整合性を確かめているだけで、起きないもの。
+crates/rcl_action/src/action_client.rs | write!(out, "{separator}goal_id.uuid[{byte}] = %{parameter}")  # 値の表示（整数と文字列）が失敗を返すときだけ。どちらも返さない
+crates/rcl_action/src/action_client.rs | .and_then(|()| write!(out, "{}", if several { ")" } else { "" }));  # 値の表示（整数と文字列）が失敗を返すときだけ。どちらも返さない
+crates/rcl/src/logging.rs | let library = EXTERNAL_LIBRARY.read().unwrap_or_else(PoisonError::into_inner);  # 読み手が同時に2^30を超えたときだけ
+crates/rcl/src/logging.rs | } of external_output_handler  # RwLock の内部の値が壊れているときだけ
+crates/rcl/src/logging.rs | drop(FORKING.take());  # RwLock の内部の値が壊れているときだけ
+crates/rcl/src/logging.rs | *EXTERNAL_LIBRARY.write().unwrap_or_else(PoisonError::into_inner) = allocator;  # RwLock の内部の値が壊れているときだけ
+crates/rcl/src/util.rs | *self.0.get() = Some(guard);  # RwLock の内部の値が壊れているときだけ
