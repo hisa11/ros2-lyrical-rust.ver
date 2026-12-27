@@ -196,7 +196,7 @@ pub struct rcl_action_server_impl_t {
     pub type_hash: rosidl_type_hash_t,
 }
 
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     // rcl_action/action_client.h
     pub fn rcl_action_get_zero_initialized_client() -> rcl_action_client_t;
     pub fn rcl_action_client_init(
@@ -601,7 +601,7 @@ unsafe extern "C" {
 }
 
 // 公開しないシンボル。定義側は `hidden!` で動的シンボル表から外す。
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     pub static goal_state_descriptions: [*const c_char; GOAL_STATE_NUM_STATES];
     pub static goal_event_descriptions: [*const c_char; GOAL_EVENT_NUM_EVENTS as usize + 1];
     pub fn rcl_action_goal_handle_set_goal_terminal_timestamp(

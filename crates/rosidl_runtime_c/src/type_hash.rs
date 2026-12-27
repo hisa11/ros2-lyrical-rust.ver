@@ -10,12 +10,12 @@ const PREFIX: &[u8] = b"RIHS01_";
 const LENGTH: usize = PREFIX.len() + 2 * ROSIDL_TYPE_HASH_SIZE;
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rosidl_get_zero_initialized_type_hash() -> rosidl_type_hash_t {
+pub extern "C-unwind" fn rosidl_get_zero_initialized_type_hash() -> rosidl_type_hash_t {
     rosidl_type_hash_t::ZERO
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_stringify_type_hash(
+pub unsafe extern "C-unwind" fn rosidl_stringify_type_hash(
     type_hash: *const rosidl_type_hash_t,
     allocator: rcutils_allocator_t,
     output_string: *mut *mut c_char,
@@ -51,7 +51,7 @@ fn parse_byte(pair: &[u8]) -> Option<u8> {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_parse_type_hash_string(
+pub unsafe extern "C-unwind" fn rosidl_parse_type_hash_string(
     type_hash_string: *const c_char,
     hash_out: *mut rosidl_type_hash_t,
 ) -> rcutils_ret_t {

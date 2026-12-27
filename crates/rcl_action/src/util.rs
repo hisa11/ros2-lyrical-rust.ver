@@ -17,7 +17,7 @@ pub fn resolve_failure(ret: rcl_ret_t) -> rcl_ret_t {
 
 /// アクション名から端点の名前を作る関数（`rcl_action/names.h`）
 pub type DeriveName =
-    unsafe extern "C" fn(*const c_char, rcl_allocator_t, *mut *mut c_char) -> rcl_ret_t;
+    unsafe extern "C-unwind" fn(*const c_char, rcl_allocator_t, *mut *mut c_char) -> rcl_ret_t;
 
 /// 端点の名前を作り、それを使って `create` で端点を作る。名前が作れなければ `failure` をエラー文にする。
 pub unsafe fn create_endpoint(

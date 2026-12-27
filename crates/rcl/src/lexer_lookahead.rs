@@ -9,12 +9,12 @@ use ros2_abi::{
 };
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_get_zero_initialized_lexer_lookahead2() -> rcl_lexer_lookahead2_t {
+pub extern "C-unwind" fn rcl_get_zero_initialized_lexer_lookahead2() -> rcl_lexer_lookahead2_t {
     rcl_lexer_lookahead2_t { r#impl: null_mut() }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lexer_lookahead2_init(
+pub unsafe extern "C-unwind" fn rcl_lexer_lookahead2_init(
     buffer: *mut rcl_lexer_lookahead2_t,
     text: *const c_char,
     allocator: rcl_allocator_t,
@@ -45,7 +45,7 @@ pub unsafe extern "C" fn rcl_lexer_lookahead2_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lexer_lookahead2_fini(
+pub unsafe extern "C-unwind" fn rcl_lexer_lookahead2_fini(
     buffer: *mut rcl_lexer_lookahead2_t,
 ) -> rcl_ret_t {
     check_arg!(buffer, RCL_RET_INVALID_ARGUMENT);
@@ -59,7 +59,7 @@ pub unsafe extern "C" fn rcl_lexer_lookahead2_fini(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lexer_lookahead2_peek(
+pub unsafe extern "C-unwind" fn rcl_lexer_lookahead2_peek(
     buffer: *mut rcl_lexer_lookahead2_t,
     next_type: *mut rcl_lexeme_t,
 ) -> rcl_ret_t {
@@ -87,7 +87,7 @@ pub unsafe extern "C" fn rcl_lexer_lookahead2_peek(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lexer_lookahead2_peek2(
+pub unsafe extern "C-unwind" fn rcl_lexer_lookahead2_peek2(
     buffer: *mut rcl_lexer_lookahead2_t,
     next_type1: *mut rcl_lexeme_t,
     next_type2: *mut rcl_lexeme_t,
@@ -124,7 +124,7 @@ pub unsafe extern "C" fn rcl_lexer_lookahead2_peek2(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lexer_lookahead2_accept(
+pub unsafe extern "C-unwind" fn rcl_lexer_lookahead2_accept(
     buffer: *mut rcl_lexer_lookahead2_t,
     lexeme_text: *mut *const c_char,
     lexeme_text_length: *mut usize,
@@ -163,7 +163,7 @@ pub unsafe extern "C" fn rcl_lexer_lookahead2_accept(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lexer_lookahead2_expect(
+pub unsafe extern "C-unwind" fn rcl_lexer_lookahead2_expect(
     buffer: *mut rcl_lexer_lookahead2_t,
     r#type: rcl_lexeme_t,
     lexeme_text: *mut *const c_char,
@@ -192,7 +192,7 @@ pub unsafe extern "C" fn rcl_lexer_lookahead2_expect(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lexer_lookahead2_get_text(
+pub unsafe extern "C-unwind" fn rcl_lexer_lookahead2_get_text(
     buffer: *const rcl_lexer_lookahead2_t,
 ) -> *const c_char {
     // ヘッダは「nullまたは未初期化ならNULL」と約束しているが、上流の実装は検査せずに落ちる。

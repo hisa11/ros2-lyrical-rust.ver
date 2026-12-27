@@ -25,13 +25,13 @@ struct Entry {
     type_info: rcl_type_info_t,
 }
 
-unsafe extern "C" fn hash_of(key: *const c_void) -> usize {
+unsafe extern "C-unwind" fn hash_of(key: *const c_void) -> usize {
     let hash: *const rosidl_type_hash_t = key.cast();
     // `value` は1バイト目から始まるので、usize としては整列していない。
     (&raw const (*hash).value).cast::<usize>().read_unaligned()
 }
 
-unsafe extern "C" fn compare(left: *const c_void, right: *const c_void) -> c_int {
+unsafe extern "C-unwind" fn compare(left: *const c_void, right: *const c_void) -> c_int {
     libc::memcmp(left, right, size_of::<rosidl_type_hash_t>())
 }
 
@@ -61,7 +61,7 @@ unsafe fn destroy(type_info: rcl_type_info_t) {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_node_type_cache_init(node: *mut rcl_node_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_node_type_cache_init(node: *mut rcl_node_t) -> rcl_ret_t {
     check_node!(node);
     if !(*types(node)).r#impl.is_null() {
         return RCL_RET_OK;
@@ -84,7 +84,7 @@ pub unsafe extern "C" fn rcl_node_type_cache_init(node: *mut rcl_node_t) -> rcl_
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_node_type_cache_fini(node: *mut rcl_node_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_node_type_cache_fini(node: *mut rcl_node_t) -> rcl_ret_t {
     check_node!(node);
     let _guard = lock_type_cache();
     let mut key = MaybeUninit::<rosidl_type_hash_t>::uninit();
@@ -117,7 +117,7 @@ pub unsafe extern "C" fn rcl_node_type_cache_fini(node: *mut rcl_node_t) -> rcl_
 
 /// 返す型記述は表が持ち続ける。最後の登録が消えるまで有効。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_node_type_cache_get_type_info(
+pub unsafe extern "C-unwind" fn rcl_node_type_cache_get_type_info(
     node: *const rcl_node_t,
     type_hash: *const rosidl_type_hash_t,
     type_info: *mut rcl_type_info_t,
@@ -137,7 +137,7 @@ pub unsafe extern "C" fn rcl_node_type_cache_get_type_info(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_node_type_cache_register_type(
+pub unsafe extern "C-unwind" fn rcl_node_type_cache_register_type(
     node: *const rcl_node_t,
     type_hash: *const rosidl_type_hash_t,
     type_description: *const rosidl_runtime_c__type_description__TypeDescription,
@@ -182,7 +182,7 @@ pub unsafe extern "C" fn rcl_node_type_cache_register_type(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_node_type_cache_unregister_type(
+pub unsafe extern "C-unwind" fn rcl_node_type_cache_unregister_type(
     node: *const rcl_node_t,
     type_hash: *const rosidl_type_hash_t,
 ) -> rcl_ret_t {

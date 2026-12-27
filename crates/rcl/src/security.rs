@@ -9,7 +9,7 @@ use ros2_abi::{check_allocator, check_arg, set_error_fmt};
 use crate::util::yes_no;
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_get_security_options_from_environment(
+pub unsafe extern "C-unwind" fn rcl_get_security_options_from_environment(
     name: *const c_char,
     allocator: *const rcl_allocator_t,
     security_options: *mut rmw_security_options_t,
@@ -57,7 +57,7 @@ unsafe fn env_equals(name: &CStr, expected: &CStr) -> Option<bool> {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_security_enabled(use_security: *mut bool) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_security_enabled(use_security: *mut bool) -> rcl_ret_t {
     check_arg!(use_security, RCL_RET_INVALID_ARGUMENT);
     let Some(enabled) = env_equals(ROS_SECURITY_ENABLE_VAR_NAME, c"true") else {
         return RCL_RET_ERROR;
@@ -67,7 +67,7 @@ pub unsafe extern "C" fn rcl_security_enabled(use_security: *mut bool) -> rcl_re
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_get_enforcement_policy(
+pub unsafe extern "C-unwind" fn rcl_get_enforcement_policy(
     policy: *mut rmw_security_enforcement_policy_t,
 ) -> rcl_ret_t {
     check_arg!(policy, RCL_RET_INVALID_ARGUMENT);
@@ -126,7 +126,7 @@ unsafe fn duplicate_env(name: &CStr, allocator: &rcl_allocator_t) -> Result<*mut
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_get_secure_root(
+pub unsafe extern "C-unwind" fn rcl_get_secure_root(
     name: *const c_char,
     allocator: *const rcl_allocator_t,
 ) -> *mut c_char {

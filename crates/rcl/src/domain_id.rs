@@ -20,7 +20,7 @@ pub static RCL_DOMAIN_ID_ENV_VAR: StaticString = StaticString(VARIABLE.as_ptr())
 
 /// 環境変数が無いか空なら `domain_id` を変えない。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_get_default_domain_id(domain_id: *mut usize) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_get_default_domain_id(domain_id: *mut usize) -> rcl_ret_t {
     can_set_msg_and_return_with!(RCL_RET_INVALID_ARGUMENT);
     can_set_msg_and_return_with!(RCL_RET_ERROR);
     check_arg!(domain_id, RCL_RET_INVALID_ARGUMENT);

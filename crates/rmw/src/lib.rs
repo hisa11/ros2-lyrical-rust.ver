@@ -25,7 +25,7 @@ use ros2_abi::rmw::*;
 macro_rules! zero_initialized {
     ($($name:ident -> $ty:ty;)*) => {$(
         #[unsafe(no_mangle)]
-        pub extern "C" fn $name() -> $ty {
+        pub extern "C-unwind" fn $name() -> $ty {
             <$ty>::ZERO
         }
     )*};

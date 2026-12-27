@@ -5,7 +5,7 @@ use ros2_abi::rmw::*;
 use ros2_abi::{can_set_msg_and_return_with, check_allocator, check_arg, set_error};
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_node_get_default_options() -> rcl_node_options_t {
+pub unsafe extern "C-unwind" fn rcl_node_get_default_options() -> rcl_node_options_t {
     rcl_node_options_t {
         allocator: rcutils_get_default_allocator(),
         use_global_arguments: true,
@@ -16,7 +16,7 @@ pub unsafe extern "C" fn rcl_node_get_default_options() -> rcl_node_options_t {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_node_options_copy(
+pub unsafe extern "C-unwind" fn rcl_node_options_copy(
     options: *const rcl_node_options_t,
     options_out: *mut rcl_node_options_t,
 ) -> rcl_ret_t {
@@ -42,7 +42,9 @@ pub unsafe extern "C" fn rcl_node_options_copy(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_node_options_fini(options: *mut rcl_node_options_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_node_options_fini(
+    options: *mut rcl_node_options_t,
+) -> rcl_ret_t {
     check_arg!(options, RCL_RET_INVALID_ARGUMENT);
     check_allocator!(&raw const (*options).allocator, RCL_RET_INVALID_ARGUMENT);
     if !(*options).arguments.r#impl.is_null() {

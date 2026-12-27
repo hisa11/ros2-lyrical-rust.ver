@@ -31,37 +31,37 @@ fn is_regular(mode: libc::mode_t) -> bool {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_get_cwd(buffer: *mut c_char, max_length: usize) -> bool {
+pub unsafe extern "C-unwind" fn rcutils_get_cwd(buffer: *mut c_char, max_length: usize) -> bool {
     !buffer.is_null() && max_length != 0 && !libc::getcwd(buffer, max_length).is_null()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_is_directory(abs_path: *const c_char) -> bool {
+pub unsafe extern "C-unwind" fn rcutils_is_directory(abs_path: *const c_char) -> bool {
     mode_matches(abs_path, is_directory)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_is_file(abs_path: *const c_char) -> bool {
+pub unsafe extern "C-unwind" fn rcutils_is_file(abs_path: *const c_char) -> bool {
     mode_matches(abs_path, is_regular)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_exists(abs_path: *const c_char) -> bool {
+pub unsafe extern "C-unwind" fn rcutils_exists(abs_path: *const c_char) -> bool {
     stat(abs_path).is_some()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_is_readable(abs_path: *const c_char) -> bool {
+pub unsafe extern "C-unwind" fn rcutils_is_readable(abs_path: *const c_char) -> bool {
     mode_matches(abs_path, |mode| mode & libc::S_IRUSR != 0)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_is_writable(abs_path: *const c_char) -> bool {
+pub unsafe extern "C-unwind" fn rcutils_is_writable(abs_path: *const c_char) -> bool {
     mode_matches(abs_path, |mode| mode & libc::S_IWUSR != 0)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_is_readable_and_writable(abs_path: *const c_char) -> bool {
+pub unsafe extern "C-unwind" fn rcutils_is_readable_and_writable(abs_path: *const c_char) -> bool {
     mode_matches(abs_path, |mode| mode & libc::S_IRUSR != 0 && mode & libc::S_IWUSR != 0)
 }
 
@@ -83,7 +83,7 @@ unsafe fn concat(allocator: &rcutils_allocator_t, parts: [&[u8]; 3]) -> *mut c_c
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_join_path(
+pub unsafe extern "C-unwind" fn rcutils_join_path(
     left_hand_path: *const c_char,
     right_hand_path: *const c_char,
     allocator: rcutils_allocator_t,
@@ -95,7 +95,7 @@ pub unsafe extern "C" fn rcutils_join_path(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_to_native_path(
+pub unsafe extern "C-unwind" fn rcutils_to_native_path(
     path: *const c_char,
     allocator: rcutils_allocator_t,
 ) -> *mut c_char {
@@ -106,7 +106,7 @@ pub unsafe extern "C" fn rcutils_to_native_path(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_expand_user(
+pub unsafe extern "C-unwind" fn rcutils_expand_user(
     path: *const c_char,
     allocator: rcutils_allocator_t,
 ) -> *mut c_char {
@@ -125,7 +125,7 @@ pub unsafe extern "C" fn rcutils_expand_user(
 
 /// 絶対パスだけを受け付ける。既に存在するディレクトリは成功扱い。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_mkdir(abs_path: *const c_char) -> bool {
+pub unsafe extern "C-unwind" fn rcutils_mkdir(abs_path: *const c_char) -> bool {
     if abs_path.is_null() || *abs_path as u8 != b'/' {
         return false;
     }
@@ -134,7 +134,7 @@ pub unsafe extern "C" fn rcutils_mkdir(abs_path: *const c_char) -> bool {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_calculate_directory_size(
+pub unsafe extern "C-unwind" fn rcutils_calculate_directory_size(
     directory_path: *const c_char,
     size: *mut u64,
     allocator: rcutils_allocator_t,
@@ -196,7 +196,7 @@ unsafe fn add_entry_size(
 
 /// `max_depth` が0なら深さの制限なし。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_calculate_directory_size_with_recursion(
+pub unsafe extern "C-unwind" fn rcutils_calculate_directory_size_with_recursion(
     directory_path: *const c_char,
     max_depth: usize,
     size: *mut u64,
@@ -258,7 +258,7 @@ struct DirState {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_dir_iter_start(
+pub unsafe extern "C-unwind" fn rcutils_dir_iter_start(
     directory_path: *const c_char,
     allocator: rcutils_allocator_t,
 ) -> *mut rcutils_dir_iter_t {
@@ -299,7 +299,7 @@ pub unsafe extern "C" fn rcutils_dir_iter_start(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_dir_iter_next(iter: *mut rcutils_dir_iter_t) -> bool {
+pub unsafe extern "C-unwind" fn rcutils_dir_iter_next(iter: *mut rcutils_dir_iter_t) -> bool {
     check_arg!(iter, false);
     check_null_msg!((*iter).state, c"iter is invalid", false);
     let entry = libc::readdir((*(*iter).state.cast::<DirState>()).dir);
@@ -308,7 +308,7 @@ pub unsafe extern "C" fn rcutils_dir_iter_next(iter: *mut rcutils_dir_iter_t) ->
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_dir_iter_end(iter: *mut rcutils_dir_iter_t) {
+pub unsafe extern "C-unwind" fn rcutils_dir_iter_end(iter: *mut rcutils_dir_iter_t) {
     if iter.is_null() {
         return;
     }
@@ -325,7 +325,7 @@ pub unsafe extern "C" fn rcutils_dir_iter_end(iter: *mut rcutils_dir_iter_t) {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_get_file_size(file_path: *const c_char) -> usize {
+pub unsafe extern "C-unwind" fn rcutils_get_file_size(file_path: *const c_char) -> usize {
     match stat(file_path) {
         Some(info) if is_regular(info.st_mode) => info.st_size as usize,
         _ => {

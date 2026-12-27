@@ -32,7 +32,7 @@ unsafe fn get(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_publisher_get_network_flow_endpoints(
+pub unsafe extern "C-unwind" fn rcl_publisher_get_network_flow_endpoints(
     publisher: *const rcl_publisher_t,
     allocator: *mut rcutils_allocator_t,
     network_flow_endpoint_array: *mut rcl_network_flow_endpoint_array_t,
@@ -50,7 +50,7 @@ pub unsafe extern "C" fn rcl_publisher_get_network_flow_endpoints(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_subscription_get_network_flow_endpoints(
+pub unsafe extern "C-unwind" fn rcl_subscription_get_network_flow_endpoints(
     subscription: *const rcl_subscription_t,
     allocator: *mut rcutils_allocator_t,
     network_flow_endpoint_array: *mut rcl_network_flow_endpoint_array_t,

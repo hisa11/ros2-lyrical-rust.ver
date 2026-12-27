@@ -7,7 +7,7 @@ use core::ptr::null_mut;
 use ros2_abi::rcutils::{rcutils_allocator_t, rcutils_get_default_allocator};
 use ros2_abi::rosidl::rosidl_message_sequence as Sequence;
 
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     pub fn __assert_fail(
         assertion: *const c_char,
         file: *const c_char,
@@ -244,19 +244,22 @@ macro_rules! export_element {
     export_element!(@common $prefix, "__Sequence__", $sequence, Common);
 
             #[unsafe(export_name = concat!($prefix, "__init"))]
-            unsafe extern "C" fn init(this: *mut $type) -> bool {
+            unsafe extern "C-unwind" fn init(this: *mut $type) -> bool {
                 !this.is_null() && Element::init(this)
             }
             #[unsafe(export_name = concat!($prefix, "__Sequence__init"))]
-            unsafe extern "C" fn sequence_init(sequence: *mut $sequence, size: usize) -> bool {
+            unsafe extern "C-unwind" fn sequence_init(
+                sequence: *mut $sequence,
+                size: usize,
+            ) -> bool {
                 !sequence.is_null() && element::sequence_init::<$type>(sequence.cast(), size)
             }
             #[unsafe(export_name = concat!($prefix, "__Sequence__create"))]
-            unsafe extern "C" fn sequence_create(size: usize) -> *mut $sequence {
+            unsafe extern "C-unwind" fn sequence_create(size: usize) -> *mut $sequence {
                 element::sequence_create::<$type, $sequence>(size)
             }
             #[unsafe(export_name = concat!($prefix, "__Sequence__destroy"))]
-            unsafe extern "C" fn sequence_destroy(sequence: *mut $sequence) {
+            unsafe extern "C-unwind" fn sequence_destroy(sequence: *mut $sequence) {
                 element::destroy(sequence.cast::<Common>())
             }
         };
@@ -264,19 +267,19 @@ macro_rules! export_element {
     (@common $prefix:expr, $infix:literal, $type:ty, $common:ty) => {
         const _: () = {
             #[unsafe(export_name = concat!($prefix, $infix, "fini"))]
-            unsafe extern "C" fn fini(this: *mut $type) {
+            unsafe extern "C-unwind" fn fini(this: *mut $type) {
                 if !this.is_null() {
                     Element::fini(this.cast::<$common>())
                 }
             }
             #[unsafe(export_name = concat!($prefix, $infix, "are_equal"))]
-            unsafe extern "C" fn are_equal(lhs: *const $type, rhs: *const $type) -> bool {
+            unsafe extern "C-unwind" fn are_equal(lhs: *const $type, rhs: *const $type) -> bool {
                 !lhs.is_null()
                     && !rhs.is_null()
                     && Element::are_equal(lhs.cast::<$common>(), rhs.cast())
             }
             #[unsafe(export_name = concat!($prefix, $infix, "copy"))]
-            unsafe extern "C" fn copy(input: *const $type, output: *mut $type) -> bool {
+            unsafe extern "C-unwind" fn copy(input: *const $type, output: *mut $type) -> bool {
                 !input.is_null()
                     && !output.is_null()
                     && Element::copy(input.cast::<$common>(), output.cast())
@@ -313,11 +316,11 @@ macro_rules! message {
         export_element!($prefix, $type, ros2_abi::rosidl::rosidl_message_sequence<$type>);
         const _: () = {
             #[unsafe(export_name = concat!($prefix, "__create"))]
-            unsafe extern "C" fn create() -> *mut $type {
+            unsafe extern "C-unwind" fn create() -> *mut $type {
                 $crate::element::create()
             }
             #[unsafe(export_name = concat!($prefix, "__destroy"))]
-            unsafe extern "C" fn destroy(this: *mut $type) {
+            unsafe extern "C-unwind" fn destroy(this: *mut $type) {
                 $crate::element::destroy(this)
             }
         };

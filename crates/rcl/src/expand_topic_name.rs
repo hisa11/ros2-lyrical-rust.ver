@@ -181,7 +181,7 @@ impl Expansion<'_> {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_expand_topic_name(
+pub unsafe extern "C-unwind" fn rcl_expand_topic_name(
     input_topic_name: *const c_char,
     node_name: *const c_char,
     node_namespace: *const c_char,
@@ -222,7 +222,7 @@ pub unsafe extern "C" fn rcl_expand_topic_name(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_get_default_topic_name_substitutions(
+pub unsafe extern "C-unwind" fn rcl_get_default_topic_name_substitutions(
     string_map: *mut rcutils_string_map_t,
 ) -> rcl_ret_t {
     check_arg!(string_map, RCL_RET_INVALID_ARGUMENT);

@@ -26,7 +26,7 @@ unsafe fn now(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_system_time_now(
+pub unsafe extern "C-unwind" fn rcutils_system_time_now(
     now: *mut rcutils_time_point_value_t,
 ) -> rcutils_ret_t {
     check_arg!(now, RCUTILS_RET_INVALID_ARGUMENT);
@@ -34,7 +34,7 @@ pub unsafe extern "C" fn rcutils_system_time_now(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_steady_time_now(
+pub unsafe extern "C-unwind" fn rcutils_steady_time_now(
     now: *mut rcutils_time_point_value_t,
 ) -> rcutils_ret_t {
     check_arg!(now, RCUTILS_RET_INVALID_ARGUMENT);
@@ -42,7 +42,7 @@ pub unsafe extern "C" fn rcutils_steady_time_now(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_raw_steady_time_now(
+pub unsafe extern "C-unwind" fn rcutils_raw_steady_time_now(
     now: *mut rcutils_time_point_value_t,
 ) -> rcutils_ret_t {
     check_arg!(now, RCUTILS_RET_INVALID_ARGUMENT);
@@ -104,7 +104,7 @@ pub fn date_text(time_point: i64) -> Option<TimeText> {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_time_point_value_as_nanoseconds_string(
+pub unsafe extern "C-unwind" fn rcutils_time_point_value_as_nanoseconds_string(
     time_point: *const rcutils_time_point_value_t,
     str: *mut c_char,
     str_size: usize,
@@ -118,7 +118,7 @@ pub unsafe extern "C" fn rcutils_time_point_value_as_nanoseconds_string(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_time_point_value_as_date_string(
+pub unsafe extern "C-unwind" fn rcutils_time_point_value_as_date_string(
     time_point: *const rcutils_time_point_value_t,
     str: *mut c_char,
     str_size: usize,
@@ -141,7 +141,7 @@ pub unsafe extern "C" fn rcutils_time_point_value_as_date_string(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_time_point_value_as_seconds_string(
+pub unsafe extern "C-unwind" fn rcutils_time_point_value_as_seconds_string(
     time_point: *const rcutils_time_point_value_t,
     str: *mut c_char,
     str_size: usize,

@@ -11,7 +11,7 @@ use ros2_abi::{can_return_with, check_allocator, check_arg, check_null_msg, set_
 use crate::util::expect_error_is_set;
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_get_zero_initialized_timer() -> rcl_timer_t {
+pub extern "C-unwind" fn rcl_get_zero_initialized_timer() -> rcl_timer_t {
     rcl_timer_t { r#impl: null_mut() }
 }
 
@@ -43,7 +43,7 @@ unsafe fn notify_schedule_change(implementation: &rcl_timer_impl_t) {
     }
 }
 
-unsafe extern "C" fn time_jump(
+unsafe extern "C-unwind" fn time_jump(
     time_jump: *const rcl_time_jump_t,
     before_jump: bool,
     user_data: *mut c_void,
@@ -104,7 +104,7 @@ unsafe extern "C" fn time_jump(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_timer_init2(
+pub unsafe extern "C-unwind" fn rcl_timer_init2(
     timer: *mut rcl_timer_t,
     clock: *mut rcl_clock_t,
     context: *mut rcl_context_t,
@@ -198,7 +198,7 @@ pub unsafe extern "C" fn rcl_timer_init2(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_timer_fini(timer: *mut rcl_timer_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_timer_fini(timer: *mut rcl_timer_t) -> rcl_ret_t {
     if timer.is_null() || (*timer).r#impl.is_null() {
         return RCL_RET_OK;
     }
@@ -232,7 +232,7 @@ macro_rules! implementation {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_timer_clock(
+pub unsafe extern "C-unwind" fn rcl_timer_clock(
     timer: *const rcl_timer_t,
     clock: *mut *mut rcl_clock_t,
 ) -> rcl_ret_t {
@@ -243,13 +243,13 @@ pub unsafe extern "C" fn rcl_timer_clock(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_timer_call(timer: *mut rcl_timer_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_timer_call(timer: *mut rcl_timer_t) -> rcl_ret_t {
     let mut info = rcl_timer_call_info_t { expected_call_time: 0, actual_call_time: 0 };
     rcl_timer_call_with_info(timer, &mut info)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_timer_call_with_info(
+pub unsafe extern "C-unwind" fn rcl_timer_call_with_info(
     timer: *mut rcl_timer_t,
     call_info: *mut rcl_timer_call_info_t,
 ) -> rcl_ret_t {
@@ -295,7 +295,7 @@ pub unsafe extern "C" fn rcl_timer_call_with_info(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_timer_is_ready(
+pub unsafe extern "C-unwind" fn rcl_timer_is_ready(
     timer: *const rcl_timer_t,
     is_ready: *mut bool,
 ) -> rcl_ret_t {
@@ -314,7 +314,7 @@ pub unsafe extern "C" fn rcl_timer_is_ready(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_timer_get_next_call_time(
+pub unsafe extern "C-unwind" fn rcl_timer_get_next_call_time(
     timer: *const rcl_timer_t,
     next_call_time: *mut i64,
 ) -> rcl_ret_t {
@@ -328,7 +328,7 @@ pub unsafe extern "C" fn rcl_timer_get_next_call_time(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_timer_get_time_until_next_call(
+pub unsafe extern "C-unwind" fn rcl_timer_get_time_until_next_call(
     timer: *const rcl_timer_t,
     time_until_next_call: *mut i64,
 ) -> rcl_ret_t {
@@ -348,7 +348,7 @@ pub unsafe extern "C" fn rcl_timer_get_time_until_next_call(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_timer_get_time_since_last_call(
+pub unsafe extern "C-unwind" fn rcl_timer_get_time_since_last_call(
     timer: *const rcl_timer_t,
     time_since_last_call: *mut rcl_time_point_value_t,
 ) -> rcl_ret_t {
@@ -365,7 +365,7 @@ pub unsafe extern "C" fn rcl_timer_get_time_since_last_call(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_timer_get_period(
+pub unsafe extern "C-unwind" fn rcl_timer_get_period(
     timer: *const rcl_timer_t,
     period: *mut i64,
 ) -> rcl_ret_t {
@@ -376,7 +376,7 @@ pub unsafe extern "C" fn rcl_timer_get_period(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_timer_exchange_period(
+pub unsafe extern "C-unwind" fn rcl_timer_exchange_period(
     timer: *const rcl_timer_t,
     new_period: i64,
     old_period: *mut i64,
@@ -393,7 +393,9 @@ pub unsafe extern "C" fn rcl_timer_exchange_period(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_timer_get_callback(timer: *const rcl_timer_t) -> rcl_timer_callback_t {
+pub unsafe extern "C-unwind" fn rcl_timer_get_callback(
+    timer: *const rcl_timer_t,
+) -> rcl_timer_callback_t {
     check_arg!(timer, None);
     let implementation = (*timer).r#impl;
     check_null_msg!(implementation, c"timer is invalid", None);
@@ -401,7 +403,7 @@ pub unsafe extern "C" fn rcl_timer_get_callback(timer: *const rcl_timer_t) -> rc
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_timer_get_callback_data(timer: *const rcl_timer_t) -> usize {
+pub unsafe extern "C-unwind" fn rcl_timer_get_callback_data(timer: *const rcl_timer_t) -> usize {
     check_arg!(timer, 0);
     let implementation = (*timer).r#impl;
     check_null_msg!(implementation, c"timer is invalid", 0);
@@ -409,7 +411,7 @@ pub unsafe extern "C" fn rcl_timer_get_callback_data(timer: *const rcl_timer_t) 
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_timer_exchange_callback(
+pub unsafe extern "C-unwind" fn rcl_timer_exchange_callback(
     timer: *mut rcl_timer_t,
     new_callback: rcl_timer_callback_t,
 ) -> rcl_timer_callback_t {
@@ -422,7 +424,7 @@ pub unsafe extern "C" fn rcl_timer_exchange_callback(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_timer_exchange_callback_data(
+pub unsafe extern "C-unwind" fn rcl_timer_exchange_callback_data(
     timer: *mut rcl_timer_t,
     data: usize,
 ) -> usize {
@@ -433,7 +435,7 @@ pub unsafe extern "C" fn rcl_timer_exchange_callback_data(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_timer_cancel(timer: *mut rcl_timer_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_timer_cancel(timer: *mut rcl_timer_t) -> rcl_ret_t {
     can_return_with!(RCL_RET_INVALID_ARGUMENT);
     can_return_with!(RCL_RET_TIMER_INVALID);
     check_arg!(timer, RCL_RET_INVALID_ARGUMENT);
@@ -445,7 +447,7 @@ pub unsafe extern "C" fn rcl_timer_cancel(timer: *mut rcl_timer_t) -> rcl_ret_t 
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_timer_is_canceled(
+pub unsafe extern "C-unwind" fn rcl_timer_is_canceled(
     timer: *const rcl_timer_t,
     is_canceled: *mut bool,
 ) -> rcl_ret_t {
@@ -456,7 +458,7 @@ pub unsafe extern "C" fn rcl_timer_is_canceled(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_timer_reset(timer: *mut rcl_timer_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_timer_reset(timer: *mut rcl_timer_t) -> rcl_ret_t {
     can_return_with!(RCL_RET_INVALID_ARGUMENT);
     check_arg!(timer, RCL_RET_INVALID_ARGUMENT);
     let implementation = (*timer).r#impl;
@@ -487,7 +489,7 @@ pub unsafe extern "C" fn rcl_timer_reset(timer: *mut rcl_timer_t) -> rcl_ret_t {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_timer_get_allocator(
+pub unsafe extern "C-unwind" fn rcl_timer_get_allocator(
     timer: *const rcl_timer_t,
 ) -> *const rcl_allocator_t {
     check_arg!(timer, null());
@@ -497,7 +499,7 @@ pub unsafe extern "C" fn rcl_timer_get_allocator(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_timer_get_guard_condition(
+pub unsafe extern "C-unwind" fn rcl_timer_get_guard_condition(
     timer: *const rcl_timer_t,
 ) -> *mut rcl_guard_condition_t {
     if timer.is_null() || (*timer).r#impl.is_null() {
@@ -508,7 +510,7 @@ pub unsafe extern "C" fn rcl_timer_get_guard_condition(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_timer_set_on_reset_callback(
+pub unsafe extern "C-unwind" fn rcl_timer_set_on_reset_callback(
     timer: *const rcl_timer_t,
     on_reset_callback: rcl_event_callback_t,
     user_data: *const c_void,
@@ -532,7 +534,7 @@ pub unsafe extern "C" fn rcl_timer_set_on_reset_callback(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_timer_set_on_schedule_change_callback(
+pub unsafe extern "C-unwind" fn rcl_timer_set_on_schedule_change_callback(
     timer: *const rcl_timer_t,
     on_schedule_change_callback: rcl_event_callback_t,
     user_data: *const c_void,

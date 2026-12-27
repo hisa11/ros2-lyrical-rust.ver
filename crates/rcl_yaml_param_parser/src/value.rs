@@ -69,7 +69,7 @@ unsafe fn errno() -> &'static mut c_int {
     &mut *libc::__errno_location()
 }
 
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     /// C23の `strtoll`。上流のビルドが使うのはこちらで、`0b101` も読む。
     #[link_name = "__isoc23_strtoll"]
     fn strtoll(value: *const c_char, end: *mut *mut c_char, base: c_int) -> i64;
@@ -92,7 +92,7 @@ fn c_locale() -> libc::locale_t {
     }) as libc::locale_t
 }
 
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     fn strtod_l(value: *const c_char, end: *mut *mut c_char, locale: libc::locale_t) -> f64;
 }
 
@@ -167,7 +167,7 @@ pub unsafe fn interpret(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn get_value(
+pub unsafe extern "C-unwind" fn get_value(
     value: *const c_char,
     style: c_uint,
     tag: *const c_uchar,

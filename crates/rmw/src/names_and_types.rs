@@ -19,7 +19,7 @@ macro_rules! forward_rcutils_error {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_names_and_types_check_zero(
+pub unsafe extern "C-unwind" fn rmw_names_and_types_check_zero(
     names_and_types: *mut rmw_names_and_types_t,
 ) -> rmw_ret_t {
     can_return_with!(RMW_RET_INVALID_ARGUMENT);
@@ -36,7 +36,7 @@ pub unsafe extern "C" fn rmw_names_and_types_check_zero(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_names_and_types_init(
+pub unsafe extern "C-unwind" fn rmw_names_and_types_init(
     names_and_types: *mut rmw_names_and_types_t,
     size: usize,
     allocator: *mut rcutils_allocator_t,
@@ -70,7 +70,7 @@ pub unsafe extern "C" fn rmw_names_and_types_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_names_and_types_fini(
+pub unsafe extern "C-unwind" fn rmw_names_and_types_fini(
     names_and_types: *mut rmw_names_and_types_t,
 ) -> rmw_ret_t {
     check_null_msg!(names_and_types, c"names_and_types is null", RMW_RET_INVALID_ARGUMENT);

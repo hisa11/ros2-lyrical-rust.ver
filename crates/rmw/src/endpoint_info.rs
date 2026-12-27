@@ -24,7 +24,7 @@ unsafe fn copy_str(
 macro_rules! string_setters {
     ($($name:ident($info:ident: $ty:ty, $field:ident), $null:literal;)*) => {$(
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $name(
+        pub unsafe extern "C-unwind" fn $name(
             $info: *mut $ty,
             $field: *const c_char,
             allocator: *mut rcutils_allocator_t,
@@ -52,7 +52,7 @@ string_setters! {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_topic_endpoint_info_fini(
+pub unsafe extern "C-unwind" fn rmw_topic_endpoint_info_fini(
     topic_endpoint_info: *mut rmw_topic_endpoint_info_t,
     allocator: *mut rcutils_allocator_t,
 ) -> rmw_ret_t {
@@ -69,7 +69,7 @@ pub unsafe extern "C" fn rmw_topic_endpoint_info_fini(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_topic_endpoint_info_set_topic_type_hash(
+pub unsafe extern "C-unwind" fn rmw_topic_endpoint_info_set_topic_type_hash(
     topic_endpoint_info: *mut rmw_topic_endpoint_info_t,
     type_hash: *const rosidl_type_hash_t,
 ) -> rmw_ret_t {
@@ -81,7 +81,7 @@ pub unsafe extern "C" fn rmw_topic_endpoint_info_set_topic_type_hash(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_topic_endpoint_info_set_endpoint_type(
+pub unsafe extern "C-unwind" fn rmw_topic_endpoint_info_set_endpoint_type(
     topic_endpoint_info: *mut rmw_topic_endpoint_info_t,
     r#type: rmw_endpoint_type_t,
 ) -> rmw_ret_t {
@@ -92,7 +92,7 @@ pub unsafe extern "C" fn rmw_topic_endpoint_info_set_endpoint_type(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_topic_endpoint_info_set_gid(
+pub unsafe extern "C-unwind" fn rmw_topic_endpoint_info_set_gid(
     topic_endpoint_info: *mut rmw_topic_endpoint_info_t,
     gid: *const u8,
     size: usize,
@@ -113,7 +113,7 @@ pub unsafe extern "C" fn rmw_topic_endpoint_info_set_gid(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_topic_endpoint_info_set_qos_profile(
+pub unsafe extern "C-unwind" fn rmw_topic_endpoint_info_set_qos_profile(
     topic_endpoint_info: *mut rmw_topic_endpoint_info_t,
     qos_profile: *const rmw_qos_profile_t,
 ) -> rmw_ret_t {
@@ -125,7 +125,7 @@ pub unsafe extern "C" fn rmw_topic_endpoint_info_set_qos_profile(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_service_endpoint_info_fini(
+pub unsafe extern "C-unwind" fn rmw_service_endpoint_info_fini(
     service_endpoint_info: *mut rmw_service_endpoint_info_t,
     allocator: *mut rcutils_allocator_t,
 ) -> rmw_ret_t {
@@ -148,7 +148,7 @@ pub unsafe extern "C" fn rmw_service_endpoint_info_fini(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_service_endpoint_info_set_service_type_hash(
+pub unsafe extern "C-unwind" fn rmw_service_endpoint_info_set_service_type_hash(
     service_endpoint_info: *mut rmw_service_endpoint_info_t,
     type_hash: *const rosidl_type_hash_t,
 ) -> rmw_ret_t {
@@ -160,7 +160,7 @@ pub unsafe extern "C" fn rmw_service_endpoint_info_set_service_type_hash(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_service_endpoint_info_set_endpoint_type(
+pub unsafe extern "C-unwind" fn rmw_service_endpoint_info_set_endpoint_type(
     service_endpoint_info: *mut rmw_service_endpoint_info_t,
     r#type: rmw_endpoint_type_t,
 ) -> rmw_ret_t {
@@ -185,7 +185,7 @@ macro_rules! check_endpoint_count {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_service_endpoint_info_set_endpoint_count(
+pub unsafe extern "C-unwind" fn rmw_service_endpoint_info_set_endpoint_count(
     service_endpoint_info: *mut rmw_service_endpoint_info_t,
     endpoint_count: usize,
 ) -> rmw_ret_t {
@@ -201,7 +201,7 @@ pub unsafe extern "C" fn rmw_service_endpoint_info_set_endpoint_count(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_service_endpoint_info_set_gids(
+pub unsafe extern "C-unwind" fn rmw_service_endpoint_info_set_gids(
     service_endpoint_info: *mut rmw_service_endpoint_info_t,
     gids: *const u8,
     endpoint_count: usize,
@@ -235,7 +235,7 @@ pub unsafe extern "C" fn rmw_service_endpoint_info_set_gids(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_service_endpoint_info_set_qos_profiles(
+pub unsafe extern "C-unwind" fn rmw_service_endpoint_info_set_qos_profiles(
     service_endpoint_info: *mut rmw_service_endpoint_info_t,
     qos_profiles: *const rmw_qos_profile_t,
     endpoint_count: usize,
@@ -261,7 +261,7 @@ macro_rules! info_array_functions {
     ($array:ident: $array_ty:ty, $info_ty:ty, $info_fini:ident;
      $check_zero:ident, $init:ident, $fini:ident; $null:literal, $not_zero:literal) => {
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $check_zero($array: *mut $array_ty) -> rmw_ret_t {
+        pub unsafe extern "C-unwind" fn $check_zero($array: *mut $array_ty) -> rmw_ret_t {
             check_null_msg!($array, $null, RMW_RET_INVALID_ARGUMENT);
             if (*$array).size != 0 || !(*$array).info_array.is_null() {
                 set_error!($not_zero);
@@ -271,7 +271,7 @@ macro_rules! info_array_functions {
         }
 
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $init(
+        pub unsafe extern "C-unwind" fn $init(
             $array: *mut $array_ty,
             size: usize,
             allocator: *mut rcutils_allocator_t,
@@ -293,7 +293,7 @@ macro_rules! info_array_functions {
         }
 
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $fini(
+        pub unsafe extern "C-unwind" fn $fini(
             $array: *mut $array_ty,
             allocator: *mut rcutils_allocator_t,
         ) -> rmw_ret_t {

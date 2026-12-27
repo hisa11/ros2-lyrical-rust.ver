@@ -26,7 +26,7 @@ macro_rules! wrap_error {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_lifecycle_get_zero_initialized_state() -> rcl_lifecycle_state_t {
+pub extern "C-unwind" fn rcl_lifecycle_get_zero_initialized_state() -> rcl_lifecycle_state_t {
     rcl_lifecycle_state_t {
         label: null(),
         id: 0,
@@ -36,7 +36,7 @@ pub extern "C" fn rcl_lifecycle_get_zero_initialized_state() -> rcl_lifecycle_st
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lifecycle_state_init(
+pub unsafe extern "C-unwind" fn rcl_lifecycle_state_init(
     state: *mut rcl_lifecycle_state_t,
     id: u8,
     label: *const c_char,
@@ -60,7 +60,7 @@ pub unsafe extern "C" fn rcl_lifecycle_state_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lifecycle_state_fini(
+pub unsafe extern "C-unwind" fn rcl_lifecycle_state_fini(
     state: *mut rcl_lifecycle_state_t,
     allocator: *const rcl_allocator_t,
 ) -> rcl_ret_t {
@@ -78,12 +78,13 @@ pub unsafe extern "C" fn rcl_lifecycle_state_fini(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_lifecycle_get_zero_initialized_transition() -> rcl_lifecycle_transition_t {
+pub extern "C-unwind" fn rcl_lifecycle_get_zero_initialized_transition()
+-> rcl_lifecycle_transition_t {
     rcl_lifecycle_transition_t { label: null(), id: 0, start: null_mut(), goal: null_mut() }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lifecycle_transition_init(
+pub unsafe extern "C-unwind" fn rcl_lifecycle_transition_init(
     transition: *mut rcl_lifecycle_transition_t,
     id: c_uint,
     label: *const c_char,
@@ -111,7 +112,7 @@ pub unsafe extern "C" fn rcl_lifecycle_transition_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lifecycle_transition_fini(
+pub unsafe extern "C-unwind" fn rcl_lifecycle_transition_fini(
     transition: *mut rcl_lifecycle_transition_t,
     allocator: *const rcl_allocator_t,
 ) -> rcl_ret_t {
@@ -141,7 +142,7 @@ pub unsafe extern "C" fn rcl_lifecycle_transition_fini(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lifecycle_get_default_state_machine_options()
+pub unsafe extern "C-unwind" fn rcl_lifecycle_get_default_state_machine_options()
 -> rcl_lifecycle_state_machine_options_t {
     rcl_lifecycle_state_machine_options_t {
         initialize_default_states: true,
@@ -151,7 +152,7 @@ pub unsafe extern "C" fn rcl_lifecycle_get_default_state_machine_options()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lifecycle_get_zero_initialized_state_machine()
+pub unsafe extern "C-unwind" fn rcl_lifecycle_get_zero_initialized_state_machine()
 -> rcl_lifecycle_state_machine_t {
     rcl_lifecycle_state_machine_t {
         current_state: null(),
@@ -162,7 +163,7 @@ pub unsafe extern "C" fn rcl_lifecycle_get_zero_initialized_state_machine()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lifecycle_state_machine_init(
+pub unsafe extern "C-unwind" fn rcl_lifecycle_state_machine_init(
     state_machine: *mut rcl_lifecycle_state_machine_t,
     node_handle: *mut rcl_node_t,
     clock: *mut rcl_clock_t,
@@ -227,7 +228,7 @@ pub unsafe extern "C" fn rcl_lifecycle_state_machine_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lifecycle_state_machine_fini(
+pub unsafe extern "C-unwind" fn rcl_lifecycle_state_machine_fini(
     state_machine: *mut rcl_lifecycle_state_machine_t,
     node_handle: *mut rcl_node_t,
 ) -> rcl_ret_t {
@@ -251,7 +252,7 @@ pub unsafe extern "C" fn rcl_lifecycle_state_machine_fini(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lifecycle_state_machine_is_initialized(
+pub unsafe extern "C-unwind" fn rcl_lifecycle_state_machine_is_initialized(
     state_machine: *const rcl_lifecycle_state_machine_t,
 ) -> rcl_ret_t {
     check_null_msg!(state_machine, c"State machine is null\n", RCL_RET_INVALID_ARGUMENT);
@@ -290,7 +291,7 @@ unsafe fn find_transition(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lifecycle_get_transition_by_id(
+pub unsafe extern "C-unwind" fn rcl_lifecycle_get_transition_by_id(
     state: *const rcl_lifecycle_state_t,
     id: u8,
 ) -> *const rcl_lifecycle_transition_t {
@@ -309,7 +310,7 @@ pub unsafe extern "C" fn rcl_lifecycle_get_transition_by_id(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lifecycle_get_transition_by_label(
+pub unsafe extern "C-unwind" fn rcl_lifecycle_get_transition_by_label(
     state: *const rcl_lifecycle_state_t,
     label: *const c_char,
 ) -> *const rcl_lifecycle_transition_t {
@@ -331,7 +332,7 @@ pub unsafe extern "C" fn rcl_lifecycle_get_transition_by_label(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lifecycle_get_transition_label_by_id(
+pub unsafe extern "C-unwind" fn rcl_lifecycle_get_transition_label_by_id(
     transition_map: *const rcl_lifecycle_transition_map_t,
     transition_id: u8,
 ) -> *const c_char {
@@ -372,7 +373,7 @@ unsafe fn trigger_transition(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lifecycle_trigger_transition_by_id(
+pub unsafe extern "C-unwind" fn rcl_lifecycle_trigger_transition_by_id(
     state_machine: *mut rcl_lifecycle_state_machine_t,
     id: u8,
     publish_notification: bool,
@@ -383,7 +384,7 @@ pub unsafe extern "C" fn rcl_lifecycle_trigger_transition_by_id(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lifecycle_trigger_transition_by_label(
+pub unsafe extern "C-unwind" fn rcl_lifecycle_trigger_transition_by_label(
     state_machine: *mut rcl_lifecycle_state_machine_t,
     label: *const c_char,
     publish_notification: bool,
@@ -394,7 +395,7 @@ pub unsafe extern "C" fn rcl_lifecycle_trigger_transition_by_label(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_print_state_machine(
+pub unsafe extern "C-unwind" fn rcl_print_state_machine(
     state_machine: *const rcl_lifecycle_state_machine_t,
 ) {
     check_null_msg!(state_machine, c"State machine is null\n", ());
@@ -422,7 +423,7 @@ pub unsafe extern "C" fn rcl_print_state_machine(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_print_transition_map(
+pub unsafe extern "C-unwind" fn rcl_print_transition_map(
     transition_map: *const rcl_lifecycle_transition_map_t,
 ) {
     check_null_msg!(transition_map, c"transition map is null.", ());

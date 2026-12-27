@@ -4,7 +4,7 @@ use core::ptr::null;
 use ros2_abi::rosidl::*;
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rosidl_get_zero_initialized_message_type_support_handle()
+pub extern "C-unwind" fn rosidl_get_zero_initialized_message_type_support_handle()
 -> rosidl_message_type_support_t {
     rosidl_message_type_support_t {
         typesupport_identifier: null(),
@@ -21,7 +21,7 @@ macro_rules! handle_functions {
     ($type:ty, $get:ident, $get_if_same:ident) => {
         /// ハンドルが持つ関数に、`identifier` 用のハンドルを探させる。
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $get(
+        pub unsafe extern "C-unwind" fn $get(
             handle: *const $type,
             identifier: *const c_char,
         ) -> *const $type {
@@ -33,7 +33,7 @@ macro_rules! handle_functions {
 
         /// 識別子が一致すれば自分自身を、違えばnullを返す。
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $get_if_same(
+        pub unsafe extern "C-unwind" fn $get_if_same(
             handle: *const $type,
             identifier: *const c_char,
         ) -> *const $type {

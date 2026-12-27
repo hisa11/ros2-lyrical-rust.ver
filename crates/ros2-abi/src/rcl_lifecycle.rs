@@ -136,7 +136,7 @@ pub struct rcl_lifecycle_state_machine_t {
     pub options: rcl_lifecycle_state_machine_options_t,
 }
 
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     // default_state_machine.h
     pub static rcl_lifecycle_configure_label: *const c_char;
     pub static rcl_lifecycle_cleanup_label: *const c_char;

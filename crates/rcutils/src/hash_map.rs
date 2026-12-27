@@ -25,8 +25,8 @@ struct Impl {
     /// ノード先頭から値までの距離。
     value_offset: usize,
     node_size: usize,
-    hasher: unsafe extern "C" fn(*const c_void) -> usize,
-    cmp: unsafe extern "C" fn(*const c_void, *const c_void) -> c_int,
+    hasher: unsafe extern "C-unwind" fn(*const c_void) -> usize,
+    cmp: unsafe extern "C-unwind" fn(*const c_void, *const c_void) -> c_int,
     allocator: rcutils_allocator_t,
 }
 
@@ -127,14 +127,14 @@ pub fn djb2_step(hash: usize, byte: u8) -> usize {
 pub const DJB2_INIT: usize = 5381;
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_hash_map_string_hash_func(key_str: *const c_void) -> usize {
+pub unsafe extern "C-unwind" fn rcutils_hash_map_string_hash_func(key_str: *const c_void) -> usize {
     crate::util::bytes(*key_str.cast::<*const c_char>())
         .iter()
         .fold(DJB2_INIT, |hash, &byte| djb2_step(hash, byte))
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_hash_map_string_cmp_func(
+pub unsafe extern "C-unwind" fn rcutils_hash_map_string_cmp_func(
     val1: *const c_void,
     val2: *const c_void,
 ) -> c_int {
@@ -142,12 +142,12 @@ pub unsafe extern "C" fn rcutils_hash_map_string_cmp_func(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcutils_get_zero_initialized_hash_map() -> rcutils_hash_map_t {
+pub extern "C-unwind" fn rcutils_get_zero_initialized_hash_map() -> rcutils_hash_map_t {
     rcutils_hash_map_t { r#impl: null_mut() }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_hash_map_init(
+pub unsafe extern "C-unwind" fn rcutils_hash_map_init(
     hash_map: *mut rcutils_hash_map_t,
     initial_capacity: usize,
     key_size: usize,
@@ -213,7 +213,9 @@ pub unsafe extern "C" fn rcutils_hash_map_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_hash_map_fini(hash_map: *mut rcutils_hash_map_t) -> rcutils_ret_t {
+pub unsafe extern "C-unwind" fn rcutils_hash_map_fini(
+    hash_map: *mut rcutils_hash_map_t,
+) -> rcutils_ret_t {
     let this = &mut *validated!(hash_map);
     let allocator = this.allocator;
     for i in 0..this.capacity {
@@ -231,7 +233,7 @@ pub unsafe extern "C" fn rcutils_hash_map_fini(hash_map: *mut rcutils_hash_map_t
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_hash_map_get_capacity(
+pub unsafe extern "C-unwind" fn rcutils_hash_map_get_capacity(
     hash_map: *const rcutils_hash_map_t,
     capacity: *mut usize,
 ) -> rcutils_ret_t {
@@ -242,7 +244,7 @@ pub unsafe extern "C" fn rcutils_hash_map_get_capacity(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_hash_map_get_size(
+pub unsafe extern "C-unwind" fn rcutils_hash_map_get_size(
     hash_map: *const rcutils_hash_map_t,
     size: *mut usize,
 ) -> rcutils_ret_t {
@@ -253,7 +255,7 @@ pub unsafe extern "C" fn rcutils_hash_map_get_size(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_hash_map_set(
+pub unsafe extern "C-unwind" fn rcutils_hash_map_set(
     hash_map: *mut rcutils_hash_map_t,
     key: *const c_void,
     value: *const c_void,
@@ -292,7 +294,7 @@ pub unsafe extern "C" fn rcutils_hash_map_set(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_hash_map_unset(
+pub unsafe extern "C-unwind" fn rcutils_hash_map_unset(
     hash_map: *mut rcutils_hash_map_t,
     key: *const c_void,
 ) -> rcutils_ret_t {
@@ -312,7 +314,7 @@ pub unsafe extern "C" fn rcutils_hash_map_unset(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_hash_map_key_exists(
+pub unsafe extern "C-unwind" fn rcutils_hash_map_key_exists(
     hash_map: *const rcutils_hash_map_t,
     key: *const c_void,
 ) -> bool {
@@ -323,7 +325,7 @@ pub unsafe extern "C" fn rcutils_hash_map_key_exists(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_hash_map_get(
+pub unsafe extern "C-unwind" fn rcutils_hash_map_get(
     hash_map: *const rcutils_hash_map_t,
     key: *const c_void,
     data: *mut c_void,
@@ -341,7 +343,7 @@ pub unsafe extern "C" fn rcutils_hash_map_get(
 
 /// `previous_key` の次のエントリを返す。nullなら先頭から。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_hash_map_get_next_key_and_data(
+pub unsafe extern "C-unwind" fn rcutils_hash_map_get_next_key_and_data(
     hash_map: *const rcutils_hash_map_t,
     previous_key: *const c_void,
     key: *mut c_void,

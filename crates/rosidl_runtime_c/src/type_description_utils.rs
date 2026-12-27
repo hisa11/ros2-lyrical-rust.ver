@@ -22,9 +22,9 @@ use crate::element::{
 };
 use crate::string::assignn;
 
-type Compare = unsafe extern "C" fn(*const c_void, *const c_void) -> c_int;
+type Compare = unsafe extern "C-unwind" fn(*const c_void, *const c_void) -> c_int;
 
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     fn rcutils_hash_map_init(
         hash_map: *mut rcutils_hash_map_t,
         initial_capacity: usize,
@@ -93,7 +93,7 @@ macro_rules! wrap_error {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn next_power_of_two(v: usize) -> usize {
+pub extern "C-unwind" fn next_power_of_two(v: usize) -> usize {
     v.checked_next_power_of_two().unwrap_or(1)
 }
 
@@ -218,7 +218,7 @@ unsafe fn find<T>(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_find_field(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c_type_description_utils_find_field(
     fields: *const Sequence<Field>,
     name: *const c_char,
     field: *mut *mut Field,
@@ -239,7 +239,7 @@ pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_find_field(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_find_referenced_type_description(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c_type_description_utils_find_referenced_type_description(
     referenced_types: *const Sequence<IndividualTypeDescription>,
     type_name: *const c_char,
     referenced_type: *mut *mut IndividualTypeDescription,
@@ -288,7 +288,7 @@ unsafe fn field_map(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_get_field_map(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c_type_description_utils_get_field_map(
     individual_description: *const IndividualTypeDescription,
     allocator: *const rcutils_allocator_t,
     hash_map: *mut *mut rcutils_hash_map_t,
@@ -347,7 +347,7 @@ unsafe fn referenced_type_map(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_get_referenced_type_description_map(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c_type_description_utils_get_referenced_type_description_map(
     referenced_types: *const Sequence<IndividualTypeDescription>,
     allocator: *const rcutils_allocator_t,
     hash_map: *mut *mut rcutils_hash_map_t,
@@ -453,7 +453,7 @@ unsafe fn necessary_type_map(
 
 /// `*seen_map` がnullなら新しい表を作り、そうでなければ渡された表に足す。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_get_necessary_referenced_type_descriptions_map(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c_type_description_utils_get_necessary_referenced_type_descriptions_map(
     main_type_description: *const IndividualTypeDescription,
     referenced_types_map: *const rcutils_hash_map_t,
     allocator: *const rcutils_allocator_t,
@@ -480,7 +480,7 @@ pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_get_necessary_r
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_copy_init_sequence_from_referenced_type_descriptions_map(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c_type_description_utils_copy_init_sequence_from_referenced_type_descriptions_map(
     hash_map: *const rcutils_hash_map_t,
     sequence: *mut *mut Sequence<IndividualTypeDescription>,
     sort: bool,
@@ -535,7 +535,7 @@ pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_copy_init_seque
 
 /// nullは後ろに並ぶ。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_referenced_type_description_sequence_sort_compare(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c_type_description_utils_referenced_type_description_sequence_sort_compare(
     lhs: *const c_void,
     rhs: *const c_void,
 ) -> c_int {
@@ -560,7 +560,7 @@ unsafe fn sort_by_name(sequence: *mut Sequence<IndividualTypeDescription>) -> rc
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_sort_referenced_type_descriptions_in_place(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c_type_description_utils_sort_referenced_type_descriptions_in_place(
     sequence: *mut Sequence<IndividualTypeDescription>,
 ) -> rcutils_ret_t {
     check_arg!(sequence, RCUTILS_RET_INVALID_ARGUMENT);
@@ -569,7 +569,7 @@ pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_sort_referenced
 
 /// `main_type_description` から使われない型を取り除く。取り除くものが無ければ並びも変えない。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_prune_referenced_type_descriptions_in_place(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c_type_description_utils_prune_referenced_type_descriptions_in_place(
     main_type_description: *const IndividualTypeDescription,
     referenced_types: *mut Sequence<IndividualTypeDescription>,
 ) -> rcutils_ret_t {
@@ -612,7 +612,7 @@ pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_prune_reference
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_field_is_valid(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c_type_description_utils_field_is_valid(
     field: *const Field,
 ) -> rcutils_ret_t {
     check_arg!(field, RCUTILS_RET_INVALID_ARGUMENT);
@@ -636,7 +636,7 @@ pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_field_is_valid(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_individual_type_description_is_valid(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c_type_description_utils_individual_type_description_is_valid(
     description: *const IndividualTypeDescription,
 ) -> rcutils_ret_t {
     check_arg!(description, RCUTILS_RET_INVALID_ARGUMENT);
@@ -673,7 +673,7 @@ pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_individual_type
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_type_description_is_valid(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c_type_description_utils_type_description_is_valid(
     description: *const TypeDescription,
 ) -> rcutils_ret_t {
     check_arg!(description, RCUTILS_RET_INVALID_ARGUMENT);
@@ -768,7 +768,7 @@ unsafe fn check_sorted(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_coerce_to_valid_type_description_in_place(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c_type_description_utils_coerce_to_valid_type_description_in_place(
     type_description: *mut TypeDescription,
 ) -> rcutils_ret_t {
     // `type_description` は先頭のメンバーなので、nullはそのまま下の関数がエラーにする。
@@ -806,7 +806,7 @@ unsafe fn abandon<T: Element>(this: *mut T, message: &CStr) -> rcutils_ret_t {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_create_field(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c_type_description_utils_create_field(
     name: *const c_char,
     name_length: usize,
     type_id: u8,
@@ -849,7 +849,7 @@ pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_create_field(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_create_individual_type_description(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c_type_description_utils_create_individual_type_description(
     type_name: *const c_char,
     type_name_length: usize,
     individual_description: *mut *mut IndividualTypeDescription,
@@ -872,7 +872,7 @@ pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_create_individu
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_create_type_description(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c_type_description_utils_create_type_description(
     type_name: *const c_char,
     type_name_length: usize,
     type_description: *mut *mut TypeDescription,
@@ -895,7 +895,7 @@ pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_create_type_des
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_append_field(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c_type_description_utils_append_field(
     individual_type_description: *mut IndividualTypeDescription,
     field: *mut Field,
 ) -> rcutils_ret_t {
@@ -916,7 +916,7 @@ pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_append_field(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_append_referenced_individual_type_description(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c_type_description_utils_append_referenced_individual_type_description(
     type_description: *mut TypeDescription,
     referenced_type_description: *mut IndividualTypeDescription,
     sort: bool,
@@ -949,7 +949,7 @@ pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_append_referenc
 
 /// 追加する型そのものと、それが参照する型を全て足す。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_append_referenced_type_description(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c_type_description_utils_append_referenced_type_description(
     type_description: *mut TypeDescription,
     type_description_to_append: *mut TypeDescription,
     coerce_to_valid: bool,
@@ -990,7 +990,7 @@ pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_append_referenc
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_get_referenced_type_description_as_type_description(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c_type_description_utils_get_referenced_type_description_as_type_description(
     referenced_descriptions: *const Sequence<IndividualTypeDescription>,
     referenced_description: *const IndividualTypeDescription,
     output_description: *mut *mut TypeDescription,
@@ -1046,7 +1046,7 @@ unsafe fn replace_in(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_repl_individual_type_description_type_names_in_place(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c_type_description_utils_repl_individual_type_description_type_names_in_place(
     individual_type_description: *mut IndividualTypeDescription,
     from: *const c_char,
     to: *const c_char,
@@ -1073,7 +1073,7 @@ pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_repl_individual
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c_type_description_utils_repl_all_type_description_type_names_in_place(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c_type_description_utils_repl_all_type_description_type_names_in_place(
     type_description: *mut TypeDescription,
     from: *const c_char,
     to: *const c_char,

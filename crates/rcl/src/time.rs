@@ -13,15 +13,24 @@ struct RosClock {
     active: AtomicBool,
 }
 
-unsafe extern "C" fn steady_now(_data: *mut c_void, now: *mut rcl_time_point_value_t) -> rcl_ret_t {
+unsafe extern "C-unwind" fn steady_now(
+    _data: *mut c_void,
+    now: *mut rcl_time_point_value_t,
+) -> rcl_ret_t {
     rcutils_steady_time_now(now)
 }
 
-unsafe extern "C" fn system_now(_data: *mut c_void, now: *mut rcl_time_point_value_t) -> rcl_ret_t {
+unsafe extern "C-unwind" fn system_now(
+    _data: *mut c_void,
+    now: *mut rcl_time_point_value_t,
+) -> rcl_ret_t {
     rcutils_system_time_now(now)
 }
 
-unsafe extern "C" fn ros_now(data: *mut c_void, now: *mut rcl_time_point_value_t) -> rcl_ret_t {
+unsafe extern "C-unwind" fn ros_now(
+    data: *mut c_void,
+    now: *mut rcl_time_point_value_t,
+) -> rcl_ret_t {
     let storage = &*data.cast::<RosClock>();
     if !storage.active.load(Ordering::SeqCst) {
         return rcutils_system_time_now(now);
@@ -42,18 +51,18 @@ fn blank_clock(allocator: rcl_allocator_t) -> rcl_clock_t {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_clock_time_started(clock: *mut rcl_clock_t) -> bool {
+pub unsafe extern "C-unwind" fn rcl_clock_time_started(clock: *mut rcl_clock_t) -> bool {
     let mut now = 0;
     rcl_clock_get_now(clock, &mut now) == RCL_RET_OK && now > 0
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_clock_valid(clock: *mut rcl_clock_t) -> bool {
+pub unsafe extern "C-unwind" fn rcl_clock_valid(clock: *mut rcl_clock_t) -> bool {
     !clock.is_null() && (*clock).r#type != RCL_CLOCK_UNINITIALIZED && (*clock).get_now.is_some()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_clock_init(
+pub unsafe extern "C-unwind" fn rcl_clock_init(
     clock_type: rcl_clock_type_t,
     clock: *mut rcl_clock_t,
     allocator: *mut rcl_allocator_t,
@@ -73,7 +82,7 @@ pub unsafe extern "C" fn rcl_clock_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_clock_fini(clock: *mut rcl_clock_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_clock_fini(clock: *mut rcl_clock_t) -> rcl_ret_t {
     check_arg!(clock, RCL_RET_INVALID_ARGUMENT);
     check_allocator!(&(*clock).allocator, c"clock has invalid allocator", RCL_RET_ERROR);
     match (*clock).r#type {
@@ -93,7 +102,7 @@ unsafe fn free_jump_callbacks(clock: *mut rcl_clock_t) {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_ros_clock_init(
+pub unsafe extern "C-unwind" fn rcl_ros_clock_init(
     clock: *mut rcl_clock_t,
     allocator: *mut rcl_allocator_t,
 ) -> rcl_ret_t {
@@ -111,7 +120,7 @@ pub unsafe extern "C" fn rcl_ros_clock_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_ros_clock_fini(clock: *mut rcl_clock_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_ros_clock_fini(clock: *mut rcl_clock_t) -> rcl_ret_t {
     check_arg!(clock, RCL_RET_INVALID_ARGUMENT);
     if (*clock).r#type != RCL_ROS_TIME {
         set_error!(c"clock not of type RCL_ROS_TIME");
@@ -124,7 +133,7 @@ pub unsafe extern "C" fn rcl_ros_clock_fini(clock: *mut rcl_clock_t) -> rcl_ret_
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_steady_clock_init(
+pub unsafe extern "C-unwind" fn rcl_steady_clock_init(
     clock: *mut rcl_clock_t,
     allocator: *mut rcl_allocator_t,
 ) -> rcl_ret_t {
@@ -139,7 +148,7 @@ pub unsafe extern "C" fn rcl_steady_clock_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_steady_clock_fini(clock: *mut rcl_clock_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_steady_clock_fini(clock: *mut rcl_clock_t) -> rcl_ret_t {
     check_arg!(clock, RCL_RET_INVALID_ARGUMENT);
     if (*clock).r#type != RCL_STEADY_TIME {
         set_error!(c"clock not of type RCL_STEADY_TIME");
@@ -150,7 +159,7 @@ pub unsafe extern "C" fn rcl_steady_clock_fini(clock: *mut rcl_clock_t) -> rcl_r
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_system_clock_init(
+pub unsafe extern "C-unwind" fn rcl_system_clock_init(
     clock: *mut rcl_clock_t,
     allocator: *mut rcl_allocator_t,
 ) -> rcl_ret_t {
@@ -165,7 +174,7 @@ pub unsafe extern "C" fn rcl_system_clock_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_system_clock_fini(clock: *mut rcl_clock_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_system_clock_fini(clock: *mut rcl_clock_t) -> rcl_ret_t {
     check_arg!(clock, RCL_RET_INVALID_ARGUMENT);
     if (*clock).r#type != RCL_SYSTEM_TIME {
         set_error!(c"clock not of type RCL_SYSTEM_TIME");
@@ -176,7 +185,7 @@ pub unsafe extern "C" fn rcl_system_clock_fini(clock: *mut rcl_clock_t) -> rcl_r
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_difference_times(
+pub unsafe extern "C-unwind" fn rcl_difference_times(
     start: *const rcl_time_point_t,
     finish: *const rcl_time_point_t,
     delta: *mut rcl_duration_t,
@@ -193,7 +202,7 @@ pub unsafe extern "C" fn rcl_difference_times(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_clock_get_now(
+pub unsafe extern "C-unwind" fn rcl_clock_get_now(
     clock: *mut rcl_clock_t,
     time_point_value: *mut rcl_time_point_value_t,
 ) -> rcl_ret_t {
@@ -266,21 +275,23 @@ unsafe fn switch_override(clock: *mut rcl_clock_t, storage: &RosClock, active: b
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_enable_ros_time_override(clock: *mut rcl_clock_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_enable_ros_time_override(clock: *mut rcl_clock_t) -> rcl_ret_t {
     let storage = ros_clock!(clock, c"Clock is not of type RCL_ROS_TIME, cannot enable override.");
     switch_override(clock, storage, true);
     RCL_RET_OK
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_disable_ros_time_override(clock: *mut rcl_clock_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_disable_ros_time_override(
+    clock: *mut rcl_clock_t,
+) -> rcl_ret_t {
     let storage = ros_clock!(clock, c"Clock is not of type RCL_ROS_TIME, cannot disable override.");
     switch_override(clock, storage, false);
     RCL_RET_OK
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_is_enabled_ros_time_override(
+pub unsafe extern "C-unwind" fn rcl_is_enabled_ros_time_override(
     clock: *mut rcl_clock_t,
     is_enabled: *mut bool,
 ) -> rcl_ret_t {
@@ -293,7 +304,7 @@ pub unsafe extern "C" fn rcl_is_enabled_ros_time_override(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_set_ros_time_override(
+pub unsafe extern "C-unwind" fn rcl_set_ros_time_override(
     clock: *mut rcl_clock_t,
     time_value: rcl_time_point_value_t,
 ) -> rcl_ret_t {
@@ -327,7 +338,7 @@ unsafe fn find_jump_callback(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_clock_add_jump_callback(
+pub unsafe extern "C-unwind" fn rcl_clock_add_jump_callback(
     clock: *mut rcl_clock_t,
     threshold: rcl_jump_threshold_t,
     callback: rcl_jump_callback_t,
@@ -364,7 +375,7 @@ pub unsafe extern "C" fn rcl_clock_add_jump_callback(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_clock_remove_jump_callback(
+pub unsafe extern "C-unwind" fn rcl_clock_remove_jump_callback(
     clock: *mut rcl_clock_t,
     callback: rcl_jump_callback_t,
     user_data: *mut c_void,

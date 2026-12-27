@@ -24,12 +24,12 @@ unsafe fn goal(goal_handle: *const rcl_action_goal_handle_t) -> *mut Goal {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_action_get_zero_initialized_goal_handle() -> rcl_action_goal_handle_t {
+pub extern "C-unwind" fn rcl_action_get_zero_initialized_goal_handle() -> rcl_action_goal_handle_t {
     rcl_action_goal_handle_t { r#impl: null_mut() }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_goal_handle_init(
+pub unsafe extern "C-unwind" fn rcl_action_goal_handle_init(
     goal_handle: *mut rcl_action_goal_handle_t,
     goal_info: *const rcl_action_goal_info_t,
     allocator: rcl_allocator_t,
@@ -60,7 +60,7 @@ pub unsafe extern "C" fn rcl_action_goal_handle_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_goal_handle_fini(
+pub unsafe extern "C-unwind" fn rcl_action_goal_handle_fini(
     goal_handle: *mut rcl_action_goal_handle_t,
 ) -> rcl_ret_t {
     check_arg!(goal_handle, RCL_RET_ACTION_GOAL_HANDLE_INVALID);
@@ -75,7 +75,7 @@ pub unsafe extern "C" fn rcl_action_goal_handle_fini(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_update_goal_state(
+pub unsafe extern "C-unwind" fn rcl_action_update_goal_state(
     goal_handle: *mut rcl_action_goal_handle_t,
     goal_event: rcl_action_goal_event_t,
 ) -> rcl_ret_t {
@@ -100,7 +100,7 @@ pub unsafe extern "C" fn rcl_action_update_goal_state(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_goal_handle_get_info(
+pub unsafe extern "C-unwind" fn rcl_action_goal_handle_get_info(
     goal_handle: *const rcl_action_goal_handle_t,
     goal_info: *mut rcl_action_goal_info_t,
 ) -> rcl_ret_t {
@@ -115,7 +115,7 @@ pub unsafe extern "C" fn rcl_action_goal_handle_get_info(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_goal_handle_get_status(
+pub unsafe extern "C-unwind" fn rcl_action_goal_handle_get_status(
     goal_handle: *const rcl_action_goal_handle_t,
     status: *mut rcl_action_goal_state_t,
 ) -> rcl_ret_t {
@@ -130,7 +130,7 @@ pub unsafe extern "C" fn rcl_action_goal_handle_get_status(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_goal_handle_is_active(
+pub unsafe extern "C-unwind" fn rcl_action_goal_handle_is_active(
     goal_handle: *const rcl_action_goal_handle_t,
 ) -> bool {
     rcl_action_goal_handle_is_valid(goal_handle)
@@ -141,14 +141,14 @@ pub unsafe extern "C" fn rcl_action_goal_handle_is_active(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_goal_handle_is_cancelable(
+pub unsafe extern "C-unwind" fn rcl_action_goal_handle_is_cancelable(
     goal_handle: *const rcl_action_goal_handle_t,
 ) -> bool {
     accepts(goal_handle, GOAL_EVENT_CANCEL_GOAL)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_goal_handle_is_abortable(
+pub unsafe extern "C-unwind" fn rcl_action_goal_handle_is_abortable(
     goal_handle: *const rcl_action_goal_handle_t,
 ) -> bool {
     accepts(goal_handle, GOAL_EVENT_ABORT)
@@ -163,7 +163,7 @@ unsafe fn accepts(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_goal_handle_is_valid(
+pub unsafe extern "C-unwind" fn rcl_action_goal_handle_is_valid(
     goal_handle: *const rcl_action_goal_handle_t,
 ) -> bool {
     check_null_msg!(goal_handle, c"goal handle pointer is invalid", false);
@@ -172,7 +172,7 @@ pub unsafe extern "C" fn rcl_action_goal_handle_is_valid(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_goal_handle_get_goal_terminal_timestamp(
+pub unsafe extern "C-unwind" fn rcl_action_goal_handle_get_goal_terminal_timestamp(
     goal_handle: *const rcl_action_goal_handle_t,
     timestamp: *mut rcl_time_point_value_t,
 ) -> rcl_ret_t {
@@ -191,7 +191,7 @@ pub unsafe extern "C" fn rcl_action_goal_handle_get_goal_terminal_timestamp(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_goal_handle_set_goal_terminal_timestamp(
+pub unsafe extern "C-unwind" fn rcl_action_goal_handle_set_goal_terminal_timestamp(
     goal_handle: *const rcl_action_goal_handle_t,
     timestamp: rcl_time_point_value_t,
 ) -> rcl_ret_t {

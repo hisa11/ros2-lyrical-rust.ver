@@ -112,7 +112,7 @@ const LEAK: &CStr =
 macro_rules! names_and_types_by_node {
     ($function:ident, $query:ident) => {
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $function(
+        pub unsafe extern "C-unwind" fn $function(
             node: *const rcl_node_t,
             allocator: *mut rcl_allocator_t,
             node_name: *const c_char,
@@ -140,7 +140,7 @@ names_and_types_by_node!(
 );
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_get_names_and_types(
+pub unsafe extern "C-unwind" fn rcl_action_get_names_and_types(
     node: *const rcl_node_t,
     allocator: *mut rcl_allocator_t,
     action_names_and_types: *mut rcl_names_and_types_t,
@@ -154,7 +154,7 @@ pub unsafe extern "C" fn rcl_action_get_names_and_types(
     take_actions(topics, allocator, action_names_and_types, || set_error!(LEAK))
 }
 
-type QueryByNode = unsafe extern "C" fn(
+type QueryByNode = unsafe extern "C-unwind" fn(
     *const rcl_node_t,
     *mut rcl_allocator_t,
     *const c_char,
@@ -222,7 +222,7 @@ unsafe fn count_entities(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_count_clients(
+pub unsafe extern "C-unwind" fn rcl_action_count_clients(
     node: *const rcl_node_t,
     action_name: *const c_char,
     count: *mut usize,
@@ -231,7 +231,7 @@ pub unsafe extern "C" fn rcl_action_count_clients(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_count_servers(
+pub unsafe extern "C-unwind" fn rcl_action_count_servers(
     node: *const rcl_node_t,
     action_name: *const c_char,
     count: *mut usize,

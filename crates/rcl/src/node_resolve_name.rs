@@ -121,7 +121,7 @@ unsafe fn resolve_name(request: &Request, output_topic_name: *mut *mut c_char) -
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_node_resolve_name(
+pub unsafe extern "C-unwind" fn rcl_node_resolve_name(
     node: *const rcl_node_t,
     input_topic_name: *const c_char,
     allocator: rcl_allocator_t,

@@ -12,12 +12,12 @@ use crate::util::{Buffer, create_endpoint, register_type, resolve_failure};
 const NANOSECONDS_PER_SECOND: i64 = 1_000_000_000;
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_action_get_zero_initialized_server() -> rcl_action_server_t {
+pub extern "C-unwind" fn rcl_action_get_zero_initialized_server() -> rcl_action_server_t {
     rcl_action_server_t { r#impl: null_mut() }
 }
 
 /// 期限切れの確認の時刻に鳴るタイマーのコールバック。確認そのものは利用者に任せて、知らせるだけ。
-unsafe extern "C" fn notify_expiration(
+unsafe extern "C-unwind" fn notify_expiration(
     timer: *mut rcl_timer_t,
     _last_call: i64,
     callback_data: usize,
@@ -34,7 +34,7 @@ unsafe extern "C" fn notify_expiration(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_server_init(
+pub unsafe extern "C-unwind" fn rcl_action_server_init(
     action_server: *mut rcl_action_server_t,
     node: *mut rcl_node_t,
     clock: *mut rcl_clock_t,
@@ -83,7 +83,7 @@ pub unsafe extern "C" fn rcl_action_server_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_server_init2(
+pub unsafe extern "C-unwind" fn rcl_action_server_init2(
     action_server: *mut rcl_action_server_t,
     node: *mut rcl_node_t,
     expire_timer: *const rcl_timer_t,
@@ -242,7 +242,7 @@ unsafe fn initialize(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_server_fini(
+pub unsafe extern "C-unwind" fn rcl_action_server_fini(
     action_server: *mut rcl_action_server_t,
     node: *mut rcl_node_t,
 ) -> rcl_ret_t {
@@ -297,7 +297,8 @@ pub unsafe extern "C" fn rcl_action_server_fini(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_server_get_default_options() -> rcl_action_server_options_t {
+pub unsafe extern "C-unwind" fn rcl_action_server_get_default_options()
+-> rcl_action_server_options_t {
     rcl_action_server_options_t {
         goal_service_qos: rmw_qos_profile_services_default,
         cancel_service_qos: rmw_qos_profile_services_default,
@@ -312,7 +313,7 @@ pub unsafe extern "C" fn rcl_action_server_get_default_options() -> rcl_action_s
 macro_rules! take_request {
     ($function:ident, $service:ident, $request:ident) => {
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $function(
+        pub unsafe extern "C-unwind" fn $function(
             action_server: *const rcl_action_server_t,
             request_header: *mut rmw_request_id_t,
             $request: *mut c_void,
@@ -335,7 +336,7 @@ macro_rules! take_request {
 macro_rules! send_response {
     ($function:ident, $service:ident, $response:ident) => {
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $function(
+        pub unsafe extern "C-unwind" fn $function(
             action_server: *const rcl_action_server_t,
             response_header: *mut rmw_request_id_t,
             $response: *mut c_void,
@@ -364,7 +365,7 @@ send_response!(rcl_action_send_result_response, result_service, ros_result_respo
 macro_rules! publish {
     ($function:ident, $publisher:ident, $message:ident: $type:ty) => {
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $function(
+        pub unsafe extern "C-unwind" fn $function(
             action_server: *const rcl_action_server_t,
             $message: $type,
         ) -> rcl_ret_t {
@@ -389,7 +390,7 @@ fn stamp_to_nanoseconds(goal_info: &rcl_action_goal_info_t) -> i64 {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_accept_new_goal(
+pub unsafe extern "C-unwind" fn rcl_action_accept_new_goal(
     action_server: *mut rcl_action_server_t,
     goal_info: *const rcl_action_goal_info_t,
 ) -> *mut rcl_action_goal_handle_t {
@@ -485,7 +486,7 @@ unsafe fn reschedule_expiration(server: *mut rcl_action_server_impl_t) -> rcl_re
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_get_goal_status_array(
+pub unsafe extern "C-unwind" fn rcl_action_get_goal_status_array(
     action_server: *const rcl_action_server_t,
     status_message: *mut rcl_action_goal_status_array_t,
 ) -> rcl_ret_t {
@@ -520,7 +521,7 @@ pub unsafe extern "C" fn rcl_action_get_goal_status_array(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_expire_goals(
+pub unsafe extern "C-unwind" fn rcl_action_expire_goals(
     action_server: *const rcl_action_server_t,
     expired_goals: *mut rcl_action_goal_info_t,
     expired_goals_capacity: usize,
@@ -619,7 +620,7 @@ unsafe fn is_expired(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_notify_goal_done(
+pub unsafe extern "C-unwind" fn rcl_action_notify_goal_done(
     action_server: *const rcl_action_server_t,
 ) -> rcl_ret_t {
     if !rcl_action_server_is_valid(action_server) {
@@ -648,7 +649,7 @@ pub unsafe extern "C" fn rcl_action_notify_goal_done(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_process_cancel_request(
+pub unsafe extern "C-unwind" fn rcl_action_process_cancel_request(
     action_server: *const rcl_action_server_t,
     cancel_request: *const rcl_action_cancel_request_t,
     cancel_response: *mut rcl_action_cancel_response_t,
@@ -727,7 +728,7 @@ pub unsafe extern "C" fn rcl_action_process_cancel_request(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_server_get_action_name(
+pub unsafe extern "C-unwind" fn rcl_action_server_get_action_name(
     action_server: *const rcl_action_server_t,
 ) -> *const c_char {
     if !rcl_action_server_is_valid(action_server) {
@@ -737,7 +738,7 @@ pub unsafe extern "C" fn rcl_action_server_get_action_name(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_server_get_options(
+pub unsafe extern "C-unwind" fn rcl_action_server_get_options(
     action_server: *const rcl_action_server_t,
 ) -> *const rcl_action_server_options_t {
     if !rcl_action_server_is_valid(action_server) {
@@ -747,7 +748,7 @@ pub unsafe extern "C" fn rcl_action_server_get_options(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_server_get_goal_handles(
+pub unsafe extern "C-unwind" fn rcl_action_server_get_goal_handles(
     action_server: *const rcl_action_server_t,
     goal_handles: *mut *mut *mut rcl_action_goal_handle_t,
     num_goals: *mut usize,
@@ -764,7 +765,7 @@ pub unsafe extern "C" fn rcl_action_server_get_goal_handles(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_server_goal_exists(
+pub unsafe extern "C-unwind" fn rcl_action_server_goal_exists(
     action_server: *const rcl_action_server_t,
     goal_info: *const rcl_action_goal_info_t,
 ) -> bool {
@@ -789,7 +790,9 @@ pub unsafe extern "C" fn rcl_action_server_goal_exists(
 macro_rules! server_is_valid {
     ($function:ident, $publisher_is_valid:ident) => {
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $function(action_server: *const rcl_action_server_t) -> bool {
+        pub unsafe extern "C-unwind" fn $function(
+            action_server: *const rcl_action_server_t,
+        ) -> bool {
             check_null_msg!(action_server, c"action server pointer is invalid", false);
             let server = (*action_server).r#impl;
             check_null_msg!(server, c"action server implementation is invalid", false);
@@ -823,7 +826,7 @@ server_is_valid!(rcl_action_server_is_valid, rcl_publisher_is_valid);
 server_is_valid!(rcl_action_server_is_valid_except_context, rcl_publisher_is_valid_except_context);
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_wait_set_add_action_server(
+pub unsafe extern "C-unwind" fn rcl_action_wait_set_add_action_server(
     wait_set: *mut rcl_wait_set_t,
     action_server: *const rcl_action_server_t,
     service_index: *mut usize,
@@ -849,7 +852,7 @@ pub unsafe extern "C" fn rcl_action_wait_set_add_action_server(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_server_wait_set_get_num_entities(
+pub unsafe extern "C-unwind" fn rcl_action_server_wait_set_get_num_entities(
     action_server: *const rcl_action_server_t,
     num_subscriptions: *mut usize,
     num_guard_conditions: *mut usize,
@@ -874,7 +877,7 @@ pub unsafe extern "C" fn rcl_action_server_wait_set_get_num_entities(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_server_wait_set_get_entities_ready(
+pub unsafe extern "C-unwind" fn rcl_action_server_wait_set_get_entities_ready(
     wait_set: *const rcl_wait_set_t,
     action_server: *const rcl_action_server_t,
     is_goal_request_ready: *mut bool,
@@ -912,7 +915,7 @@ pub unsafe extern "C" fn rcl_action_server_wait_set_get_entities_ready(
 macro_rules! set_service_callback {
     ($function:ident, $service:ident) => {
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $function(
+        pub unsafe extern "C-unwind" fn $function(
             action_server: *const rcl_action_server_t,
             callback: rcl_event_callback_t,
             user_data: *const c_void,
@@ -931,7 +934,7 @@ set_service_callback!(rcl_action_server_set_cancel_service_callback, cancel_serv
 set_service_callback!(rcl_action_server_set_result_service_callback, result_service);
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_server_configure_action_introspection(
+pub unsafe extern "C-unwind" fn rcl_action_server_configure_action_introspection(
     action_server: *mut rcl_action_server_t,
     node: *mut rcl_node_t,
     clock: *mut rcl_clock_t,
@@ -967,7 +970,7 @@ pub unsafe extern "C" fn rcl_action_server_configure_action_introspection(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_server_set_expired_event_callback(
+pub unsafe extern "C-unwind" fn rcl_action_server_set_expired_event_callback(
     action_server: *const rcl_action_server_t,
     callback: rcl_event_callback_t,
     user_data: *const c_void,

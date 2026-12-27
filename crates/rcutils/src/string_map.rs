@@ -63,12 +63,12 @@ unsafe fn borrow<'a>(string_map: *const rcutils_string_map_t) -> Option<&'a Impl
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcutils_get_zero_initialized_string_map() -> rcutils_string_map_t {
+pub extern "C-unwind" fn rcutils_get_zero_initialized_string_map() -> rcutils_string_map_t {
     rcutils_string_map_t { r#impl: null_mut() }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_string_map_init(
+pub unsafe extern "C-unwind" fn rcutils_string_map_init(
     string_map: *mut rcutils_string_map_t,
     initial_capacity: usize,
     allocator: rcutils_allocator_t,
@@ -95,7 +95,7 @@ pub unsafe extern "C" fn rcutils_string_map_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_string_map_fini(
+pub unsafe extern "C-unwind" fn rcutils_string_map_fini(
     string_map: *mut rcutils_string_map_t,
 ) -> rcutils_ret_t {
     check_arg!(string_map, RCUTILS_RET_INVALID_ARGUMENT);
@@ -116,7 +116,7 @@ pub unsafe extern "C" fn rcutils_string_map_fini(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_string_map_get_capacity(
+pub unsafe extern "C-unwind" fn rcutils_string_map_get_capacity(
     string_map: *const rcutils_string_map_t,
     capacity: *mut usize,
 ) -> rcutils_ret_t {
@@ -127,7 +127,7 @@ pub unsafe extern "C" fn rcutils_string_map_get_capacity(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_string_map_get_size(
+pub unsafe extern "C-unwind" fn rcutils_string_map_get_size(
     string_map: *const rcutils_string_map_t,
     size: *mut usize,
 ) -> rcutils_ret_t {
@@ -139,7 +139,7 @@ pub unsafe extern "C" fn rcutils_string_map_get_size(
 
 /// 容量を `capacity` にする。入っている要素数より小さくはしない。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_string_map_reserve(
+pub unsafe extern "C-unwind" fn rcutils_string_map_reserve(
     string_map: *mut rcutils_string_map_t,
     capacity: usize,
 ) -> rcutils_ret_t {
@@ -184,7 +184,7 @@ pub unsafe extern "C" fn rcutils_string_map_reserve(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_string_map_clear(
+pub unsafe extern "C-unwind" fn rcutils_string_map_clear(
     string_map: *mut rcutils_string_map_t,
 ) -> rcutils_ret_t {
     let this = &mut *validated!(string_map);
@@ -197,7 +197,7 @@ pub unsafe extern "C" fn rcutils_string_map_clear(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_string_map_set(
+pub unsafe extern "C-unwind" fn rcutils_string_map_set(
     string_map: *mut rcutils_string_map_t,
     key: *const c_char,
     value: *const c_char,
@@ -215,7 +215,7 @@ pub unsafe extern "C" fn rcutils_string_map_set(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_string_map_set_no_resize(
+pub unsafe extern "C-unwind" fn rcutils_string_map_set_no_resize(
     string_map: *mut rcutils_string_map_t,
     key: *const c_char,
     value: *const c_char,
@@ -259,7 +259,7 @@ pub unsafe extern "C" fn rcutils_string_map_set_no_resize(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_string_map_unset(
+pub unsafe extern "C-unwind" fn rcutils_string_map_unset(
     string_map: *mut rcutils_string_map_t,
     key: *const c_char,
 ) -> rcutils_ret_t {
@@ -278,7 +278,7 @@ pub unsafe extern "C" fn rcutils_string_map_unset(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_string_map_key_exists(
+pub unsafe extern "C-unwind" fn rcutils_string_map_key_exists(
     string_map: *const rcutils_string_map_t,
     key: *const c_char,
 ) -> bool {
@@ -286,7 +286,7 @@ pub unsafe extern "C" fn rcutils_string_map_key_exists(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_string_map_key_existsn(
+pub unsafe extern "C-unwind" fn rcutils_string_map_key_existsn(
     string_map: *const rcutils_string_map_t,
     key: *const c_char,
     key_length: usize,
@@ -300,7 +300,7 @@ pub unsafe extern "C" fn rcutils_string_map_key_existsn(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_string_map_get(
+pub unsafe extern "C-unwind" fn rcutils_string_map_get(
     string_map: *const rcutils_string_map_t,
     key: *const c_char,
 ) -> *const c_char {
@@ -311,7 +311,7 @@ pub unsafe extern "C" fn rcutils_string_map_get(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_string_map_getn(
+pub unsafe extern "C-unwind" fn rcutils_string_map_getn(
     string_map: *const rcutils_string_map_t,
     key: *const c_char,
     key_length: usize,
@@ -326,7 +326,7 @@ pub unsafe extern "C" fn rcutils_string_map_getn(
 
 /// `key` は前回この関数が返したポインタそのもの（文字列の一致では探さない）。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_string_map_get_next_key(
+pub unsafe extern "C-unwind" fn rcutils_string_map_get_next_key(
     string_map: *const rcutils_string_map_t,
     key: *const c_char,
 ) -> *const c_char {
@@ -344,7 +344,7 @@ pub unsafe extern "C" fn rcutils_string_map_get_next_key(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_string_map_copy(
+pub unsafe extern "C-unwind" fn rcutils_string_map_copy(
     src_string_map: *const rcutils_string_map_t,
     dst_string_map: *mut rcutils_string_map_t,
 ) -> rcutils_ret_t {

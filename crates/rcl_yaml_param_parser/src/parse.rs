@@ -293,7 +293,7 @@ unsafe fn store_value(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn parse_value(
+pub unsafe extern "C-unwind" fn parse_value(
     event: yaml_event_t,
     is_seq: bool,
     node_idx: usize,
@@ -565,7 +565,7 @@ unsafe fn handle_key(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn parse_key(
+pub unsafe extern "C-unwind" fn parse_key(
     event: yaml_event_t,
     map_level: *mut yaml_map_lvl_t,
     is_new_map: *mut bool,
@@ -725,7 +725,7 @@ impl FileState {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn parse_file_events(
+pub unsafe extern "C-unwind" fn parse_file_events(
     parser: *mut yaml_parser_t,
     ns_tracker: *mut namespace_tracker_t,
     params_st: *mut rcl_params_t,
@@ -764,7 +764,7 @@ pub unsafe extern "C" fn parse_file_events(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn parse_value_events(
+pub unsafe extern "C-unwind" fn parse_value_events(
     parser: *mut yaml_parser_t,
     node_idx: usize,
     parameter_idx: usize,
@@ -824,7 +824,7 @@ pub unsafe extern "C" fn parse_value_events(
 
 /// 見つからなければ追加する。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn find_parameter(
+pub unsafe extern "C-unwind" fn find_parameter(
     node_idx: usize,
     parameter_name: *const c_char,
     param_st: *mut rcl_params_t,
@@ -842,7 +842,7 @@ pub unsafe extern "C" fn find_parameter(
 
 /// 見つからなければ追加する。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn find_node(
+pub unsafe extern "C-unwind" fn find_node(
     node_name: *const c_char,
     param_st: *mut rcl_params_t,
     node_idx: *mut usize,

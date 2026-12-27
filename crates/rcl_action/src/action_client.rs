@@ -14,12 +14,12 @@ use ros2_abi::{check_allocator, check_arg, check_null_msg, set_error};
 use crate::util::{Buffer, create_endpoint, register_type, resolve_failure};
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_action_get_zero_initialized_client() -> rcl_action_client_t {
+pub extern "C-unwind" fn rcl_action_get_zero_initialized_client() -> rcl_action_client_t {
     rcl_action_client_t { r#impl: null_mut() }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_client_init(
+pub unsafe extern "C-unwind" fn rcl_action_client_init(
     action_client: *mut rcl_action_client_t,
     node: *mut rcl_node_t,
     type_support: *const rosidl_action_type_support_t,
@@ -183,7 +183,7 @@ unsafe fn finalize(action_client: *mut rcl_action_client_t, node: *mut rcl_node_
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_client_fini(
+pub unsafe extern "C-unwind" fn rcl_action_client_fini(
     action_client: *mut rcl_action_client_t,
     node: *mut rcl_node_t,
 ) -> rcl_ret_t {
@@ -198,7 +198,8 @@ pub unsafe extern "C" fn rcl_action_client_fini(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_client_get_default_options() -> rcl_action_client_options_t {
+pub unsafe extern "C-unwind" fn rcl_action_client_get_default_options()
+-> rcl_action_client_options_t {
     rcl_action_client_options_t {
         goal_service_qos: rmw_qos_profile_services_default,
         result_service_qos: rmw_qos_profile_services_default,
@@ -210,7 +211,7 @@ pub unsafe extern "C" fn rcl_action_client_get_default_options() -> rcl_action_c
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_server_is_available(
+pub unsafe extern "C-unwind" fn rcl_action_server_is_available(
     node: *const rcl_node_t,
     client: *const rcl_action_client_t,
     is_available: *mut bool,
@@ -246,7 +247,7 @@ pub unsafe extern "C" fn rcl_action_server_is_available(
 macro_rules! send_request {
     ($function:ident, $client:ident, $kind:literal, $request:ident) => {
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $function(
+        pub unsafe extern "C-unwind" fn $function(
             action_client: *const rcl_action_client_t,
             $request: *const c_void,
             sequence_number: *mut i64,
@@ -270,7 +271,7 @@ macro_rules! send_request {
 macro_rules! take_response {
     ($function:ident, $client:ident, $kind:literal, $response:ident) => {
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $function(
+        pub unsafe extern "C-unwind" fn $function(
             action_client: *const rcl_action_client_t,
             response_header: *mut rmw_request_id_t,
             $response: *mut c_void,
@@ -297,7 +298,7 @@ macro_rules! take_response {
 macro_rules! take_message {
     ($function:ident, $subscription:ident, $kind:literal, $message:ident) => {
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $function(
+        pub unsafe extern "C-unwind" fn $function(
             action_client: *const rcl_action_client_t,
             $message: *mut c_void,
         ) -> rcl_ret_t {
@@ -330,7 +331,7 @@ take_message!(rcl_action_take_feedback, feedback_subscription, "feedback", ros_f
 take_message!(rcl_action_take_status, status_subscription, "status", ros_status);
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_client_get_action_name(
+pub unsafe extern "C-unwind" fn rcl_action_client_get_action_name(
     action_client: *const rcl_action_client_t,
 ) -> *const c_char {
     if !rcl_action_client_is_valid(action_client) {
@@ -340,7 +341,7 @@ pub unsafe extern "C" fn rcl_action_client_get_action_name(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_client_get_options(
+pub unsafe extern "C-unwind" fn rcl_action_client_get_options(
     action_client: *const rcl_action_client_t,
 ) -> *const rcl_action_client_options_t {
     if !rcl_action_client_is_valid(action_client) {
@@ -350,7 +351,7 @@ pub unsafe extern "C" fn rcl_action_client_get_options(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_client_is_valid(
+pub unsafe extern "C-unwind" fn rcl_action_client_is_valid(
     action_client: *const rcl_action_client_t,
 ) -> bool {
     check_null_msg!(action_client, c"action client pointer is invalid", false);
@@ -373,7 +374,7 @@ pub unsafe extern "C" fn rcl_action_client_is_valid(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_wait_set_add_action_client(
+pub unsafe extern "C-unwind" fn rcl_action_wait_set_add_action_client(
     wait_set: *mut rcl_wait_set_t,
     action_client: *const rcl_action_client_t,
     client_index: *mut usize,
@@ -408,7 +409,7 @@ pub unsafe extern "C" fn rcl_action_wait_set_add_action_client(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_client_wait_set_get_num_entities(
+pub unsafe extern "C-unwind" fn rcl_action_client_wait_set_get_num_entities(
     action_client: *const rcl_action_client_t,
     num_subscriptions: *mut usize,
     num_guard_conditions: *mut usize,
@@ -433,7 +434,7 @@ pub unsafe extern "C" fn rcl_action_client_wait_set_get_num_entities(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_client_wait_set_get_entities_ready(
+pub unsafe extern "C-unwind" fn rcl_action_client_wait_set_get_entities_ready(
     wait_set: *const rcl_wait_set_t,
     action_client: *const rcl_action_client_t,
     is_feedback_ready: *mut bool,
@@ -492,7 +493,7 @@ pub unsafe extern "C" fn rcl_action_client_wait_set_get_entities_ready(
 macro_rules! set_callback {
     ($function:ident, $set:ident, $entity:ident) => {
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $function(
+        pub unsafe extern "C-unwind" fn $function(
             action_client: *const rcl_action_client_t,
             callback: rcl_event_callback_t,
             user_data: *const c_void,
@@ -532,7 +533,7 @@ set_callback!(
 );
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_client_configure_action_introspection(
+pub unsafe extern "C-unwind" fn rcl_action_client_configure_action_introspection(
     action_client: *mut rcl_action_client_t,
     node: *mut rcl_node_t,
     clock: *mut rcl_clock_t,
@@ -712,7 +713,7 @@ unsafe fn check_filter_request(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_client_configure_feedback_subscription_filter_add_goal_id(
+pub unsafe extern "C-unwind" fn rcl_action_client_configure_feedback_subscription_filter_add_goal_id(
     action_client: *const rcl_action_client_t,
     goal_id_array: *const u8,
     array_size: usize,
@@ -779,7 +780,7 @@ unsafe fn add_goal_id(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_client_configure_feedback_subscription_filter_remove_goal_id(
+pub unsafe extern "C-unwind" fn rcl_action_client_configure_feedback_subscription_filter_remove_goal_id(
     action_client: *const rcl_action_client_t,
     goal_id_array: *const u8,
     array_size: usize,

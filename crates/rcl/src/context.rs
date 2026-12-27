@@ -17,7 +17,7 @@ unsafe fn instance_id<'a>(context: *const rcl_context_t) -> &'a AtomicU64 {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_get_zero_initialized_context() -> rcl_context_t {
+pub unsafe extern "C-unwind" fn rcl_get_zero_initialized_context() -> rcl_context_t {
     rcl_context_t {
         global_arguments: rcl_get_zero_initialized_arguments(),
         r#impl: null_mut(),
@@ -26,7 +26,7 @@ pub unsafe extern "C" fn rcl_get_zero_initialized_context() -> rcl_context_t {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_context_fini(context: *mut rcl_context_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_context_fini(context: *mut rcl_context_t) -> rcl_ret_t {
     check_arg!(context, RCL_RET_INVALID_ARGUMENT);
     if (*context).r#impl.is_null() {
         return RCL_RET_OK;
@@ -44,7 +44,7 @@ pub unsafe extern "C" fn rcl_context_fini(context: *mut rcl_context_t) -> rcl_re
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_context_get_init_options(
+pub unsafe extern "C-unwind" fn rcl_context_get_init_options(
     context: *const rcl_context_t,
 ) -> *const rcl_init_options_t {
     check_arg!(context, null());
@@ -53,7 +53,7 @@ pub unsafe extern "C" fn rcl_context_get_init_options(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_context_get_instance_id(
+pub unsafe extern "C-unwind" fn rcl_context_get_instance_id(
     context: *const rcl_context_t,
 ) -> rcl_context_instance_id_t {
     check_arg!(context, 0);
@@ -61,7 +61,7 @@ pub unsafe extern "C" fn rcl_context_get_instance_id(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_context_get_domain_id(
+pub unsafe extern "C-unwind" fn rcl_context_get_domain_id(
     context: *mut rcl_context_t,
     domain_id: *mut usize,
 ) -> rcl_ret_t {
@@ -74,13 +74,13 @@ pub unsafe extern "C" fn rcl_context_get_domain_id(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_context_is_valid(context: *const rcl_context_t) -> bool {
+pub unsafe extern "C-unwind" fn rcl_context_is_valid(context: *const rcl_context_t) -> bool {
     check_arg!(context, false);
     rcl_context_get_instance_id(context) != 0
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_context_get_rmw_context(
+pub unsafe extern "C-unwind" fn rcl_context_get_rmw_context(
     context: *mut rcl_context_t,
 ) -> *mut rmw_context_t {
     check_arg!(context, null_mut());
@@ -106,7 +106,7 @@ macro_rules! note_failure {
 
 /// `rcl_init` の途中で失敗したコンテキストも片付けるので、作りかけの部分は飛ばす。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn __cleanup_context(context: *mut rcl_context_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn __cleanup_context(context: *mut rcl_context_t) -> rcl_ret_t {
     let mut result = RCL_RET_OK;
     instance_id(context).store(0, Ordering::SeqCst);
 

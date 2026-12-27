@@ -238,7 +238,9 @@ unsafe fn finalize(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_logging_rosout_init(allocator: *const rcl_allocator_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_logging_rosout_init(
+    allocator: *const rcl_allocator_t,
+) -> rcl_ret_t {
     check_arg!(allocator, RCL_RET_INVALID_ARGUMENT);
     let mut state = lock();
     if state.initialized {
@@ -262,7 +264,7 @@ pub unsafe extern "C" fn rcl_logging_rosout_init(allocator: *const rcl_allocator
 
 /// パブリッシャの破棄に失敗しても、上流と同じく成功を返す（エラー状態には残る）。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_logging_rosout_fini() -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_logging_rosout_fini() -> rcl_ret_t {
     let mut state = lock();
     // 1つ片付けるたびにロックを離すので、その間に増えた分も含めて無くなるまで繰り返す。
     // 別のスレッドの同じ呼び出しが先に終わることもある。
@@ -301,7 +303,7 @@ unsafe fn warn_already_registered(node: *const rcl_node_t, logger_name: *const c
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_logging_rosout_init_publisher_for_node(
+pub unsafe extern "C-unwind" fn rcl_logging_rosout_init_publisher_for_node(
     node: *mut rcl_node_t,
 ) -> rcl_ret_t {
     if !lock().initialized {
@@ -362,7 +364,7 @@ pub unsafe extern "C" fn rcl_logging_rosout_init_publisher_for_node(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_logging_rosout_fini_publisher_for_node(
+pub unsafe extern "C-unwind" fn rcl_logging_rosout_fini_publisher_for_node(
     node: *mut rcl_node_t,
 ) -> rcl_ret_t {
     if !lock().initialized {
@@ -435,7 +437,7 @@ unsafe fn borrow(text: *const c_char) -> rosidl_runtime_c__String {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_logging_rosout_output_handler(
+pub unsafe extern "C-unwind" fn rcl_logging_rosout_output_handler(
     location: *const rcutils_log_location_t,
     severity: c_int,
     name: *const c_char,
@@ -498,7 +500,7 @@ unsafe fn full_sublogger_name(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_logging_rosout_add_sublogger(
+pub unsafe extern "C-unwind" fn rcl_logging_rosout_add_sublogger(
     logger_name: *const c_char,
     sublogger_name: *const c_char,
 ) -> rcl_ret_t {
@@ -556,7 +558,7 @@ pub unsafe extern "C" fn rcl_logging_rosout_add_sublogger(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_logging_rosout_remove_sublogger(
+pub unsafe extern "C-unwind" fn rcl_logging_rosout_remove_sublogger(
     logger_name: *const c_char,
     sublogger_name: *const c_char,
 ) -> rcl_ret_t {

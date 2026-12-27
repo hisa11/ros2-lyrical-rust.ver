@@ -17,12 +17,12 @@ use crate::util::{or_placeholder, print_error_line, resolve_failure, type_info, 
 const MAX_FILTER_PARAMETERS: usize = 100;
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_get_zero_initialized_subscription() -> rcl_subscription_t {
+pub extern "C-unwind" fn rcl_get_zero_initialized_subscription() -> rcl_subscription_t {
     rcl_subscription_t { r#impl: null_mut() }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_subscription_init(
+pub unsafe extern "C-unwind" fn rcl_subscription_init(
     subscription: *mut rcl_subscription_t,
     node: *const rcl_node_t,
     type_support: *const rosidl_message_type_support_t,
@@ -120,7 +120,7 @@ unsafe fn create(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_subscription_fini(
+pub unsafe extern "C-unwind" fn rcl_subscription_fini(
     subscription: *mut rcl_subscription_t,
     node: *mut rcl_node_t,
 ) -> rcl_ret_t {
@@ -165,7 +165,8 @@ pub unsafe extern "C" fn rcl_subscription_fini(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_subscription_get_default_options() -> rcl_subscription_options_t {
+pub unsafe extern "C-unwind" fn rcl_subscription_get_default_options() -> rcl_subscription_options_t
+{
     // publisher と違い、環境変数が "0" のときだけ貸し出しメッセージを有効にする。
     let mut value = null();
     let error = rcutils_get_env(RCL_DISABLE_LOANED_MESSAGES_ENV_VAR, &mut value);
@@ -188,7 +189,7 @@ pub unsafe extern "C" fn rcl_subscription_get_default_options() -> rcl_subscript
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_subscription_options_fini(
+pub unsafe extern "C-unwind" fn rcl_subscription_options_fini(
     option: *mut rcl_subscription_options_t,
 ) -> rcl_ret_t {
     check_arg!(option, RCL_RET_INVALID_ARGUMENT);
@@ -213,7 +214,7 @@ pub unsafe extern "C" fn rcl_subscription_options_fini(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_subscription_options_set_acceptable_buffer_backends(
+pub unsafe extern "C-unwind" fn rcl_subscription_options_set_acceptable_buffer_backends(
     acceptable_buffer_backends: *const c_char,
     options: *mut rcl_subscription_options_t,
 ) -> rcl_ret_t {
@@ -237,7 +238,7 @@ pub unsafe extern "C" fn rcl_subscription_options_set_acceptable_buffer_backends
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_subscription_options_set_content_filter_options(
+pub unsafe extern "C-unwind" fn rcl_subscription_options_set_content_filter_options(
     filter_expression: *const c_char,
     expression_parameters_argc: usize,
     expression_parameter_argv: *mut *const c_char,
@@ -284,7 +285,7 @@ pub unsafe extern "C" fn rcl_subscription_options_set_content_filter_options(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_get_zero_initialized_subscription_content_filter_options()
+pub unsafe extern "C-unwind" fn rcl_get_zero_initialized_subscription_content_filter_options()
 -> rcl_subscription_content_filter_options_t {
     rcl_subscription_content_filter_options_t {
         rmw_subscription_content_filter_options: rmw_get_zero_initialized_content_filter_options(),
@@ -292,7 +293,7 @@ pub unsafe extern "C" fn rcl_get_zero_initialized_subscription_content_filter_op
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_subscription_content_filter_options_init(
+pub unsafe extern "C-unwind" fn rcl_subscription_content_filter_options_init(
     subscription: *const rcl_subscription_t,
     filter_expression: *const c_char,
     expression_parameters_argc: usize,
@@ -319,7 +320,7 @@ pub unsafe extern "C" fn rcl_subscription_content_filter_options_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_subscription_content_filter_options_set(
+pub unsafe extern "C-unwind" fn rcl_subscription_content_filter_options_set(
     subscription: *const rcl_subscription_t,
     filter_expression: *const c_char,
     expression_parameters_argc: usize,
@@ -346,7 +347,7 @@ pub unsafe extern "C" fn rcl_subscription_content_filter_options_set(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_subscription_content_filter_options_fini(
+pub unsafe extern "C-unwind" fn rcl_subscription_content_filter_options_fini(
     subscription: *const rcl_subscription_t,
     options: *mut rcl_subscription_content_filter_options_t,
 ) -> rcl_ret_t {
@@ -363,7 +364,7 @@ pub unsafe extern "C" fn rcl_subscription_content_filter_options_fini(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_subscription_is_cft_enabled(
+pub unsafe extern "C-unwind" fn rcl_subscription_is_cft_enabled(
     subscription: *const rcl_subscription_t,
 ) -> bool {
     rcl_subscription_is_valid(subscription)
@@ -371,7 +372,7 @@ pub unsafe extern "C" fn rcl_subscription_is_cft_enabled(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_subscription_is_cft_supported(
+pub unsafe extern "C-unwind" fn rcl_subscription_is_cft_supported(
     subscription: *const rcl_subscription_t,
 ) -> bool {
     rcl_subscription_is_valid(subscription)
@@ -379,7 +380,7 @@ pub unsafe extern "C" fn rcl_subscription_is_cft_supported(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_subscription_set_content_filter(
+pub unsafe extern "C-unwind" fn rcl_subscription_set_content_filter(
     subscription: *const rcl_subscription_t,
     options: *const rcl_subscription_content_filter_options_t,
 ) -> rcl_ret_t {
@@ -405,7 +406,7 @@ pub unsafe extern "C" fn rcl_subscription_set_content_filter(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_subscription_get_content_filter(
+pub unsafe extern "C-unwind" fn rcl_subscription_get_content_filter(
     subscription: *const rcl_subscription_t,
     options: *mut rcl_subscription_content_filter_options_t,
 ) -> rcl_ret_t {
@@ -448,7 +449,7 @@ fn take_result(taken: bool) -> rcl_ret_t {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_take(
+pub unsafe extern "C-unwind" fn rcl_take(
     subscription: *const rcl_subscription_t,
     ros_message: *mut c_void,
     message_info: *mut rmw_message_info_t,
@@ -473,7 +474,7 @@ pub unsafe extern "C" fn rcl_take(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_take_sequence(
+pub unsafe extern "C-unwind" fn rcl_take_sequence(
     subscription: *const rcl_subscription_t,
     count: usize,
     message_sequence: *mut rmw_message_sequence_t,
@@ -514,7 +515,7 @@ pub unsafe extern "C" fn rcl_take_sequence(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_take_serialized_message(
+pub unsafe extern "C-unwind" fn rcl_take_serialized_message(
     subscription: *const rcl_subscription_t,
     serialized_message: *mut rcl_serialized_message_t,
     message_info: *mut rmw_message_info_t,
@@ -543,7 +544,7 @@ pub unsafe extern "C" fn rcl_take_serialized_message(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_take_dynamic_message(
+pub unsafe extern "C-unwind" fn rcl_take_dynamic_message(
     subscription: *const rcl_subscription_t,
     dynamic_message: *mut rosidl_dynamic_typesupport_dynamic_data_t,
     message_info: *mut rmw_message_info_t,
@@ -571,7 +572,7 @@ pub unsafe extern "C" fn rcl_take_dynamic_message(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_take_loaned_message(
+pub unsafe extern "C-unwind" fn rcl_take_loaned_message(
     subscription: *const rcl_subscription_t,
     loaned_message: *mut *mut c_void,
     message_info: *mut rmw_message_info_t,
@@ -604,7 +605,7 @@ pub unsafe extern "C" fn rcl_take_loaned_message(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_return_loaned_message_from_subscription(
+pub unsafe extern "C-unwind" fn rcl_return_loaned_message_from_subscription(
     subscription: *const rcl_subscription_t,
     loaned_message: *mut c_void,
 ) -> rcl_ret_t {
@@ -620,7 +621,7 @@ pub unsafe extern "C" fn rcl_return_loaned_message_from_subscription(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_subscription_get_topic_name(
+pub unsafe extern "C-unwind" fn rcl_subscription_get_topic_name(
     subscription: *const rcl_subscription_t,
 ) -> *const c_char {
     if !rcl_subscription_is_valid(subscription) {
@@ -630,7 +631,7 @@ pub unsafe extern "C" fn rcl_subscription_get_topic_name(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_subscription_get_options(
+pub unsafe extern "C-unwind" fn rcl_subscription_get_options(
     subscription: *const rcl_subscription_t,
 ) -> *const rcl_subscription_options_t {
     if !rcl_subscription_is_valid(subscription) {
@@ -640,7 +641,7 @@ pub unsafe extern "C" fn rcl_subscription_get_options(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_subscription_get_rmw_handle(
+pub unsafe extern "C-unwind" fn rcl_subscription_get_rmw_handle(
     subscription: *const rcl_subscription_t,
 ) -> *mut rmw_subscription_t {
     if !rcl_subscription_is_valid(subscription) {
@@ -650,7 +651,7 @@ pub unsafe extern "C" fn rcl_subscription_get_rmw_handle(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_subscription_is_valid(
+pub unsafe extern "C-unwind" fn rcl_subscription_is_valid(
     subscription: *const rcl_subscription_t,
 ) -> bool {
     check_null_msg!(subscription, c"subscription pointer is invalid", false);
@@ -661,7 +662,7 @@ pub unsafe extern "C" fn rcl_subscription_is_valid(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_subscription_get_publisher_count(
+pub unsafe extern "C-unwind" fn rcl_subscription_get_publisher_count(
     subscription: *const rcl_subscription_t,
     publisher_count: *mut usize,
 ) -> rmw_ret_t {
@@ -682,7 +683,7 @@ pub unsafe extern "C" fn rcl_subscription_get_publisher_count(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_subscription_get_actual_qos(
+pub unsafe extern "C-unwind" fn rcl_subscription_get_actual_qos(
     subscription: *const rcl_subscription_t,
 ) -> *const rmw_qos_profile_t {
     if !rcl_subscription_is_valid(subscription) {
@@ -692,7 +693,7 @@ pub unsafe extern "C" fn rcl_subscription_get_actual_qos(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_subscription_can_loan_messages(
+pub unsafe extern "C-unwind" fn rcl_subscription_can_loan_messages(
     subscription: *const rcl_subscription_t,
 ) -> bool {
     if !rcl_subscription_is_valid(subscription) {
@@ -704,7 +705,7 @@ pub unsafe extern "C" fn rcl_subscription_can_loan_messages(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_subscription_set_on_new_message_callback(
+pub unsafe extern "C-unwind" fn rcl_subscription_set_on_new_message_callback(
     subscription: *const rcl_subscription_t,
     callback: rcl_event_callback_t,
     user_data: *const c_void,

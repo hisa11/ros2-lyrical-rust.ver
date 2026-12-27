@@ -39,7 +39,7 @@ fn compress(state: &mut [u32; 8], block: &[u8; 64]) {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_sha256_init(ctx: *mut rcutils_sha256_ctx_t) {
+pub unsafe extern "C-unwind" fn rcutils_sha256_init(ctx: *mut rcutils_sha256_ctx_t) {
     (*ctx).datalen = 0;
     (*ctx).bitlen = 0;
     (*ctx).state = [
@@ -49,7 +49,7 @@ pub unsafe extern "C" fn rcutils_sha256_init(ctx: *mut rcutils_sha256_ctx_t) {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_sha256_update(
+pub unsafe extern "C-unwind" fn rcutils_sha256_update(
     ctx: *mut rcutils_sha256_ctx_t,
     data: *const u8,
     len: usize,
@@ -85,7 +85,7 @@ pub unsafe extern "C" fn rcutils_sha256_update(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_sha256_final(
+pub unsafe extern "C-unwind" fn rcutils_sha256_final(
     ctx: *mut rcutils_sha256_ctx_t,
     output_hash: *mut u8,
 ) {

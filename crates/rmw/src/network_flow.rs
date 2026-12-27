@@ -8,7 +8,7 @@ use ros2_abi::{check_null_msg, set_error};
 use crate::util::alloc_array;
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rmw_network_flow_endpoint_get_transport_protocol_string(
+pub extern "C-unwind" fn rmw_network_flow_endpoint_get_transport_protocol_string(
     transport_protocol: rmw_transport_protocol_t,
 ) -> *const c_char {
     match transport_protocol {
@@ -20,7 +20,7 @@ pub extern "C" fn rmw_network_flow_endpoint_get_transport_protocol_string(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rmw_network_flow_endpoint_get_internet_protocol_string(
+pub extern "C-unwind" fn rmw_network_flow_endpoint_get_internet_protocol_string(
     internet_protocol: rmw_internet_protocol_t,
 ) -> *const c_char {
     match internet_protocol {
@@ -32,7 +32,7 @@ pub extern "C" fn rmw_network_flow_endpoint_get_internet_protocol_string(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_network_flow_endpoint_set_internet_address(
+pub unsafe extern "C-unwind" fn rmw_network_flow_endpoint_set_internet_address(
     network_flow_endpoint: *mut rmw_network_flow_endpoint_t,
     internet_address: *const c_char,
     size: usize,
@@ -56,7 +56,7 @@ pub unsafe extern "C" fn rmw_network_flow_endpoint_set_internet_address(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_network_flow_endpoint_array_check_zero(
+pub unsafe extern "C-unwind" fn rmw_network_flow_endpoint_array_check_zero(
     network_flow_endpoint_array: *const rmw_network_flow_endpoint_array_t,
 ) -> rmw_ret_t {
     check_null_msg!(
@@ -75,7 +75,7 @@ pub unsafe extern "C" fn rmw_network_flow_endpoint_array_check_zero(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_network_flow_endpoint_array_init(
+pub unsafe extern "C-unwind" fn rmw_network_flow_endpoint_array_init(
     network_flow_endpoint_array: *mut rmw_network_flow_endpoint_array_t,
     size: usize,
     allocator: *mut rcutils_allocator_t,
@@ -102,7 +102,7 @@ pub unsafe extern "C" fn rmw_network_flow_endpoint_array_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_network_flow_endpoint_array_fini(
+pub unsafe extern "C-unwind" fn rmw_network_flow_endpoint_array_fini(
     network_flow_endpoint_array: *mut rmw_network_flow_endpoint_array_t,
 ) -> rmw_ret_t {
     check_null_msg!(

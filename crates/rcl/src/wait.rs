@@ -12,18 +12,18 @@ use ros2_abi::{check_allocator, check_arg, check_null_msg, set_error, set_error_
 use crate::util::expect_error_is_set;
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_get_zero_initialized_wait_set() -> rcl_wait_set_t {
+pub extern "C-unwind" fn rcl_get_zero_initialized_wait_set() -> rcl_wait_set_t {
     // SAFETY: 全メンバーが整数か生ポインタなので、全ビット0が有効な値になる。
     unsafe { core::mem::zeroed() }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_wait_set_is_valid(wait_set: *const rcl_wait_set_t) -> bool {
+pub unsafe extern "C-unwind" fn rcl_wait_set_is_valid(wait_set: *const rcl_wait_set_t) -> bool {
     !wait_set.is_null() && !(*wait_set).r#impl.is_null()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_wait_set_init(
+pub unsafe extern "C-unwind" fn rcl_wait_set_init(
     wait_set: *mut rcl_wait_set_t,
     number_of_subscriptions: usize,
     number_of_guard_conditions: usize,
@@ -98,7 +98,7 @@ pub unsafe extern "C" fn rcl_wait_set_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_wait_set_fini(wait_set: *mut rcl_wait_set_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_wait_set_fini(wait_set: *mut rcl_wait_set_t) -> rcl_ret_t {
     check_arg!(wait_set, RCL_RET_INVALID_ARGUMENT);
     if !rcl_wait_set_is_valid(wait_set) {
         return RCL_RET_OK;
@@ -120,7 +120,7 @@ pub unsafe extern "C" fn rcl_wait_set_fini(wait_set: *mut rcl_wait_set_t) -> rcl
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_wait_set_get_allocator(
+pub unsafe extern "C-unwind" fn rcl_wait_set_get_allocator(
     wait_set: *const rcl_wait_set_t,
     allocator: *mut rcl_allocator_t,
 ) -> rcl_ret_t {
@@ -169,7 +169,7 @@ macro_rules! add_rmw {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_wait_set_add_subscription(
+pub unsafe extern "C-unwind" fn rcl_wait_set_add_subscription(
     wait_set: *mut rcl_wait_set_t,
     subscription: *const rcl_subscription_t,
     index: *mut usize,
@@ -190,7 +190,7 @@ pub unsafe extern "C" fn rcl_wait_set_add_subscription(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_wait_set_add_guard_condition(
+pub unsafe extern "C-unwind" fn rcl_wait_set_add_guard_condition(
     wait_set: *mut rcl_wait_set_t,
     guard_condition: *const rcl_guard_condition_t,
     index: *mut usize,
@@ -214,7 +214,7 @@ pub unsafe extern "C" fn rcl_wait_set_add_guard_condition(
 /// タイマーが持つ guard condition は、rmw の配列の後ろ（`size_of_guard_conditions` 以降）に置く。
 /// `rcl_wait` が前に詰めて `guard_condition_count` に数える。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_wait_set_add_timer(
+pub unsafe extern "C-unwind" fn rcl_wait_set_add_timer(
     wait_set: *mut rcl_wait_set_t,
     timer: *const rcl_timer_t,
     index: *mut usize,
@@ -232,7 +232,7 @@ pub unsafe extern "C" fn rcl_wait_set_add_timer(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_wait_set_add_client(
+pub unsafe extern "C-unwind" fn rcl_wait_set_add_client(
     wait_set: *mut rcl_wait_set_t,
     client: *const rcl_client_t,
     index: *mut usize,
@@ -253,7 +253,7 @@ pub unsafe extern "C" fn rcl_wait_set_add_client(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_wait_set_add_service(
+pub unsafe extern "C-unwind" fn rcl_wait_set_add_service(
     wait_set: *mut rcl_wait_set_t,
     service: *const rcl_service_t,
     index: *mut usize,
@@ -275,7 +275,7 @@ pub unsafe extern "C" fn rcl_wait_set_add_service(
 
 /// イベントだけは `data` ではなく `rmw_event_t` そのものを渡す。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_wait_set_add_event(
+pub unsafe extern "C-unwind" fn rcl_wait_set_add_event(
     wait_set: *mut rcl_wait_set_t,
     event: *const rcl_event_t,
     index: *mut usize,
@@ -294,7 +294,7 @@ pub unsafe extern "C" fn rcl_wait_set_add_event(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_wait_set_clear(wait_set: *mut rcl_wait_set_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_wait_set_clear(wait_set: *mut rcl_wait_set_t) -> rcl_ret_t {
     check_arg!(wait_set, RCL_RET_INVALID_ARGUMENT);
     let implementation = (*wait_set).r#impl;
     check_null_msg!(implementation, c"wait_set->impl argument is null", RCL_RET_WAIT_SET_INVALID);
@@ -354,7 +354,7 @@ unsafe fn resize<T>(allocator: &rcl_allocator_t, slots: *mut *mut *mut T, size: 
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_wait_set_resize(
+pub unsafe extern "C-unwind" fn rcl_wait_set_resize(
     wait_set: *mut rcl_wait_set_t,
     subscriptions_size: usize,
     guard_conditions_size: usize,
@@ -576,7 +576,7 @@ unsafe fn keep_ready_timers(timers: &mut [*const rcl_timer_t]) -> Result<bool, r
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_wait(wait_set: *mut rcl_wait_set_t, timeout: i64) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_wait(wait_set: *mut rcl_wait_set_t, timeout: i64) -> rcl_ret_t {
     check_arg!(wait_set, RCL_RET_INVALID_ARGUMENT);
     if !rcl_wait_set_is_valid(wait_set) {
         set_error!(c"wait set is invalid");

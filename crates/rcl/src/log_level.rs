@@ -17,7 +17,7 @@ unsafe fn allocate_settings(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_get_zero_initialized_log_levels() -> rcl_log_levels_t {
+pub extern "C-unwind" fn rcl_get_zero_initialized_log_levels() -> rcl_log_levels_t {
     rcl_log_levels_t {
         default_logger_level: RCUTILS_LOG_SEVERITY_UNSET,
         logger_settings: null_mut(),
@@ -28,7 +28,7 @@ pub extern "C" fn rcl_get_zero_initialized_log_levels() -> rcl_log_levels_t {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_log_levels_init(
+pub unsafe extern "C-unwind" fn rcl_log_levels_init(
     log_levels: *mut rcl_log_levels_t,
     allocator: *const rcl_allocator_t,
     logger_count: usize,
@@ -53,7 +53,7 @@ pub unsafe extern "C" fn rcl_log_levels_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_log_levels_copy(
+pub unsafe extern "C-unwind" fn rcl_log_levels_copy(
     src: *const rcl_log_levels_t,
     dst: *mut rcl_log_levels_t,
 ) -> rcl_ret_t {
@@ -88,7 +88,9 @@ pub unsafe extern "C" fn rcl_log_levels_copy(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_log_levels_fini(log_levels: *mut rcl_log_levels_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_log_levels_fini(
+    log_levels: *mut rcl_log_levels_t,
+) -> rcl_ret_t {
     check_arg!(log_levels, RCL_RET_INVALID_ARGUMENT);
     let settings = (*log_levels).logger_settings;
     // ゼロ初期化しただけのものは、アロケータが無くても終了できる。
@@ -106,7 +108,7 @@ pub unsafe extern "C" fn rcl_log_levels_fini(log_levels: *mut rcl_log_levels_t) 
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_log_levels_shrink_to_size(
+pub unsafe extern "C-unwind" fn rcl_log_levels_shrink_to_size(
     log_levels: *mut rcl_log_levels_t,
 ) -> rcl_ret_t {
     check_arg!(log_levels, RCL_RET_INVALID_ARGUMENT);
@@ -130,7 +132,7 @@ pub unsafe extern "C" fn rcl_log_levels_shrink_to_size(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_log_levels_add_logger_setting(
+pub unsafe extern "C-unwind" fn rcl_log_levels_add_logger_setting(
     log_levels: *mut rcl_log_levels_t,
     logger_name: *const c_char,
     log_level: rcl_log_severity_t,

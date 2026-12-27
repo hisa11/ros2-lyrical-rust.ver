@@ -52,7 +52,7 @@ pub struct rcl_params_t {
     pub allocator: rcutils_allocator_t,
 }
 
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     pub fn rcl_yaml_node_struct_init(allocator: rcutils_allocator_t) -> *mut rcl_params_t;
     pub fn rcl_yaml_node_struct_init_with_capacity(
         capacity: usize,

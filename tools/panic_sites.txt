@@ -4,7 +4,7 @@
 # どれもプロセスで最初の1回だけ通る初期化の中で、届くのはメモリの確保に失敗したときだけ。
 # 使用中に通る経路（publish / take / wait / timer / ログ / action / パラメータ）には1つも残さない。
 crates/rcutils/src/logging.rs | let mut out = Vec::with_capacity(raw.len());  # ログの初期化（書式は最大2047バイト）
-crates/rcutils/src/logging.rs | let format = Arc::new(format_from_env());  # ログの初期化
+crates/rcutils/src/logging.rs | Arc::new(Config { allocator: *allocator, format: format_from_env(), stream, colorize });  # ログの初期化
 crates/rmw_implementation/src/ament_index.rs | return Err(c"Environment variable 'AMENT_PREFIX_PATH' is not set or empty".into());  # RMW を探す間
 crates/rmw_implementation/src/ament_index.rs | names.extend(CString::new(name.into_vec()));  # RMW を探す間
 crates/rmw_implementation/src/ament_index.rs | format!("filesystem error: {what}: ").as_bytes(),  # RMW を探す間

@@ -70,7 +70,7 @@ unsafe fn format_error_string(out: &mut rcutils_error_string_t, state: &rcutils_
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_initialize_error_handling_thread_local_storage(
+pub unsafe extern "C-unwind" fn rcutils_initialize_error_handling_thread_local_storage(
     allocator: rcutils_allocator_t,
 ) -> rcutils_ret_t {
     if TLS.with(|tls| tls.initialized.get()) {
@@ -108,7 +108,7 @@ unsafe fn warn_overwriting(old: &rcutils_error_string_t, new_state: &rcutils_err
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_set_error_state(
+pub unsafe extern "C-unwind" fn rcutils_set_error_state(
     error_string: *const c_char,
     file: *const c_char,
     line_number: usize,
@@ -151,18 +151,18 @@ pub unsafe extern "C" fn rcutils_set_error_state(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcutils_error_is_set() -> bool {
+pub extern "C-unwind" fn rcutils_error_is_set() -> bool {
     TLS.with(|tls| tls.is_set.get())
 }
 
 /// 返すポインタは呼び出したスレッドが生きている間だけ有効。
 #[unsafe(no_mangle)]
-pub extern "C" fn rcutils_get_error_state() -> *const rcutils_error_state_t {
+pub extern "C-unwind" fn rcutils_get_error_state() -> *const rcutils_error_state_t {
     TLS.with(|tls| tls.state.get().cast_const())
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_get_error_string() -> rcutils_error_string_t {
+pub unsafe extern "C-unwind" fn rcutils_get_error_string() -> rcutils_error_string_t {
     TLS.with(|tls| {
         if !tls.is_set.get() {
             let mut not_set = EMPTY_STRING;
@@ -180,7 +180,7 @@ pub unsafe extern "C" fn rcutils_get_error_string() -> rcutils_error_string_t {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcutils_reset_error() {
+pub extern "C-unwind" fn rcutils_reset_error() {
     TLS.with(|tls| {
         // エラーが無いときの呼び出しが大半なので、約2KBのゼロ埋めは立っているときだけ行う。
         if tls.is_set.replace(false) {

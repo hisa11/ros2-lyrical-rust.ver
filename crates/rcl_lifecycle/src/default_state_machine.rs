@@ -137,7 +137,7 @@ unsafe fn register_defaults(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lifecycle_init_default_state_machine(
+pub unsafe extern "C-unwind" fn rcl_lifecycle_init_default_state_machine(
     state_machine: *mut rcl_lifecycle_state_machine_t,
     allocator: *const rcl_allocator_t,
 ) -> rcl_ret_t {

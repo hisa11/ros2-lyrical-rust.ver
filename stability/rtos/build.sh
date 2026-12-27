@@ -47,7 +47,7 @@ P
 fi
 
 ignore() { for path in "$@"; do [ ! -d "$path" ] || touch "$path/COLCON_IGNORE"; done; }
-clean() { env -i HOME="$HOME" PATH=/usr/bin:/bin LANG=C.UTF-8 bash -euc "$1"; }
+clean() { env -i HOME="$HOME" PATH=/usr/bin:/bin LANG=C.UTF-8 bash -ec "$1"; }
 if [ ! -f "$W/dev/.built" ]; then
   ignore "$W"/dev/src/ros2_ament_cmake_ros/{rmw_test_fixture,rmw_test_fixture_implementation}
   clean "cd $W/dev; colcon build --cmake-args -DBUILD_TESTING=OFF" > "$W/dev.log" 2>&1 \
@@ -72,13 +72,20 @@ if [ ! -f "$W/lib/libmicroros.a" ]; then
   echo "libmicroros ok: $(stat -c %s "$W/lib/libmicroros.a") bytes"
 fi
 if [ ! -x "$W/agent/install/lib/micro_ros_agent/micro_ros_agent" ]; then
-  cd "$W/agent"
+  cd "$W/agent"; ignore Micro-XRCE-DDS-Agent  # ここで作って入れるので、colcon には見せない
   cmake -S Micro-XRCE-DDS-Agent -B build-xrce -DCMAKE_INSTALL_PREFIX="$W/agent/install" -DCMAKE_BUILD_TYPE=Release \
-    -DUAGENT_USE_SYSTEM_FASTDDS=ON -DUAGENT_USE_SYSTEM_FASTCDR=ON -DUAGENT_USE_SYSTEM_LOGGER=ON -DUAGENT_CED_PROFILE=OFF \
+    -DUAGENT_SUPERBUILD=OFF -DUAGENT_USE_SYSTEM_FASTDDS=ON -DUAGENT_USE_SYSTEM_FASTCDR=ON -DUAGENT_LOGGER_PROFILE=OFF -DUAGENT_CED_PROFILE=OFF \
     -DUAGENT_P2P_PROFILE=OFF -DUAGENT_BUILD_EXECUTABLE=OFF -DUAGENT_ISOLATED_INSTALL=OFF > "$W/xrce.log" 2>&1 \
     && cmake --build build-xrce -j3 --target install >> "$W/xrce.log" 2>&1 || { grep -iE "error" "$W/xrce.log" | head -20; exit 1; }
-  CMAKE_PREFIX_PATH=$W/agent/install:${CMAKE_PREFIX_PATH:-} colcon build --merge-install --packages-skip microxrcedds_agent \
+  CMAKE_PREFIX_PATH=$W/agent/install:${CMAKE_PREFIX_PATH:-} colcon build --merge-install \
     --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DMICROROSAGENT_SUPERBUILD=OFF > "$W/agent.log" 2>&1 \
     || { grep -E "error|Error" "$W/agent.log" | head -20; exit 1; }
   echo "agent ok"
+fi
+kernel=$W/FreeRTOS-Kernel port=$W/FreeRTOS-Kernel/portable/ThirdParty/GCC/Posix here=$ROOT/stability/rtos
+if [ ! -x "$W/mcu.elf" ] || [ "$here/mcu.c" -nt "$W/mcu.elf" ] || [ "$here/FreeRTOSConfig.h" -nt "$W/mcu.elf" ]; then
+  gcc -std=gnu11 -O2 -Wall -o "$W/mcu.elf" "$here/mcu.c" "$kernel"/{tasks,queue,list}.c "$kernel/portable/MemMang/heap_4.c" \
+    "$port/port.c" "$port/utils/wait_for_event.c" -I"$here" -I"$kernel/include" -I"$port" -I"$port/utils" \
+    -I"$W/mcu/install/include" $(for d in "$W"/mcu/install/include/*/; do printf -- '-I%s ' "$d"; done) "$W/lib/libmicroros.a" -lpthread -lm
+  echo "mcu ok"
 fi

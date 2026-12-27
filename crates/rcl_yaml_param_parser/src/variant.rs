@@ -33,7 +33,7 @@ pub unsafe fn free_string_array(
 
 /// 別の型で上書きされたパラメータは2つ以上の値を持つので、全部見て解放する（上流は先頭だけで漏れる）。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_yaml_variant_fini(
+pub unsafe extern "C-unwind" fn rcl_yaml_variant_fini(
     param_var: *mut rcl_variant_t,
     allocator: rcutils_allocator_t,
 ) {
@@ -132,7 +132,7 @@ unsafe fn copy_strings(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_yaml_variant_copy(
+pub unsafe extern "C-unwind" fn rcl_yaml_variant_copy(
     out_param_var: *mut rcl_variant_t,
     param_var: *const rcl_variant_t,
     allocator: rcutils_allocator_t,

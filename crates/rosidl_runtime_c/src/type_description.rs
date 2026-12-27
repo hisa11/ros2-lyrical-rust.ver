@@ -141,14 +141,14 @@ macro_rules! described {
 
             #[unsafe(export_name =
                 concat!("rosidl_runtime_c__type_description__", stringify!($type), "__get_type_hash"))]
-            extern "C" fn get_type_hash(_: *const Handle) -> *const rosidl_type_hash_t {
+            extern "C-unwind" fn get_type_hash(_: *const Handle) -> *const rosidl_type_hash_t {
                 static HASH: rosidl_type_hash_t = type_hash($hash);
                 &raw const HASH
             }
 
             #[unsafe(export_name =
                 concat!("rosidl_runtime_c__type_description__", stringify!($type), "__get_type_description"))]
-            extern "C" fn get_type_description(_: *const Handle) -> *const TypeDescription {
+            extern "C-unwind" fn get_type_description(_: *const Handle) -> *const TypeDescription {
                 static DESCRIPTION: Static<TypeDescription> = Static(TypeDescription {
                     type_description: description::<$type>(),
                     referenced_type_descriptions: sequence(
@@ -159,7 +159,7 @@ macro_rules! described {
 
             #[unsafe(export_name = concat!("rosidl_runtime_c__type_description__", stringify!($type),
                 "__get_individual_type_description_source"))]
-            extern "C" fn get_source(_: *const Handle) -> *const TypeSource {
+            extern "C-unwind" fn get_source(_: *const Handle) -> *const TypeSource {
                 static SOURCE: Static<TypeSource> = Static(source::<$type>());
                 &raw const SOURCE.0
             }
@@ -167,7 +167,7 @@ macro_rules! described {
             /// 自分自身、続いて参照する型の順。
             #[unsafe(export_name = concat!("rosidl_runtime_c__type_description__", stringify!($type),
                 "__get_type_description_sources"))]
-            extern "C" fn get_sources(_: *const Handle) -> *const Sequence<TypeSource> {
+            extern "C-unwind" fn get_sources(_: *const Handle) -> *const Sequence<TypeSource> {
                 static SOURCES: Static<Sequence<TypeSource>> = Static(sequence(
                     const { &[source::<$type>() $(, source::<$referenced>())*] }));
                 &raw const SOURCES.0

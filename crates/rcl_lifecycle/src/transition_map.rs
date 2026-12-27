@@ -6,7 +6,7 @@ use ros2_abi::rcl_lifecycle::*;
 use ros2_abi::{can_return_with, check_allocator, check_null_msg, set_error_fmt};
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_lifecycle_get_zero_initialized_transition_map()
+pub extern "C-unwind" fn rcl_lifecycle_get_zero_initialized_transition_map()
 -> rcl_lifecycle_transition_map_t {
     rcl_lifecycle_transition_map_t {
         states: null_mut(),
@@ -17,7 +17,7 @@ pub extern "C" fn rcl_lifecycle_get_zero_initialized_transition_map()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lifecycle_transition_map_is_initialized(
+pub unsafe extern "C-unwind" fn rcl_lifecycle_transition_map_is_initialized(
     transition_map: *const rcl_lifecycle_transition_map_t,
 ) -> rcl_ret_t {
     check_null_msg!(transition_map, c"transition_map pointer is null\n", RCL_RET_INVALID_ARGUMENT);
@@ -29,7 +29,7 @@ pub unsafe extern "C" fn rcl_lifecycle_transition_map_is_initialized(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lifecycle_transition_map_fini(
+pub unsafe extern "C-unwind" fn rcl_lifecycle_transition_map_fini(
     transition_map: *mut rcl_lifecycle_transition_map_t,
     allocator: *const rcl_allocator_t,
 ) -> rcl_ret_t {
@@ -56,7 +56,7 @@ pub unsafe extern "C" fn rcl_lifecycle_transition_map_fini(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lifecycle_register_state(
+pub unsafe extern "C-unwind" fn rcl_lifecycle_register_state(
     transition_map: *mut rcl_lifecycle_transition_map_t,
     state: rcl_lifecycle_state_t,
     allocator: *const rcl_allocator_t,
@@ -114,7 +114,7 @@ unsafe fn repoint_transitions(map: &rcl_lifecycle_transition_map_t, old_address:
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lifecycle_register_transition(
+pub unsafe extern "C-unwind" fn rcl_lifecycle_register_transition(
     transition_map: *mut rcl_lifecycle_transition_map_t,
     transition: rcl_lifecycle_transition_t,
     allocator: *const rcl_allocator_t,
@@ -177,7 +177,7 @@ unsafe fn grow(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lifecycle_get_state(
+pub unsafe extern "C-unwind" fn rcl_lifecycle_get_state(
     transition_map: *mut rcl_lifecycle_transition_map_t,
     state_id: c_uint,
 ) -> *mut rcl_lifecycle_state_t {
@@ -192,7 +192,7 @@ pub unsafe extern "C" fn rcl_lifecycle_get_state(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lifecycle_get_transitions(
+pub unsafe extern "C-unwind" fn rcl_lifecycle_get_transitions(
     transition_map: *mut rcl_lifecycle_transition_map_t,
     transition_id: c_uint,
 ) -> *mut rcl_lifecycle_transition_t {

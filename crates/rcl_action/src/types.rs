@@ -43,12 +43,12 @@ pub static goal_event_descriptions: [Description; GOAL_EVENT_NUM_EVENTS as usize
     descriptions([c"EXECUTE", c"CANCEL_GOAL", c"SUCCEED", c"ABORT", c"CANCELED", c"NUM_EVENTS"]);
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_action_get_zero_initialized_goal_info() -> rcl_action_goal_info_t {
+pub extern "C-unwind" fn rcl_action_get_zero_initialized_goal_info() -> rcl_action_goal_info_t {
     rcl_action_goal_info_t::ZERO
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_action_get_zero_initialized_goal_status_array()
+pub extern "C-unwind" fn rcl_action_get_zero_initialized_goal_status_array()
 -> rcl_action_goal_status_array_t {
     rcl_action_goal_status_array_t {
         msg: action_msgs__msg__GoalStatusArray { status_list: rosidl_message_sequence::EMPTY },
@@ -57,13 +57,14 @@ pub extern "C" fn rcl_action_get_zero_initialized_goal_status_array()
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_action_get_zero_initialized_cancel_request() -> rcl_action_cancel_request_t {
+pub extern "C-unwind" fn rcl_action_get_zero_initialized_cancel_request()
+-> rcl_action_cancel_request_t {
     rcl_action_cancel_request_t { goal_info: rcl_action_goal_info_t::ZERO }
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_action_get_zero_initialized_cancel_response() -> rcl_action_cancel_response_t
-{
+pub extern "C-unwind" fn rcl_action_get_zero_initialized_cancel_response()
+-> rcl_action_cancel_response_t {
     rcl_action_cancel_response_t {
         msg: action_msgs__srv__CancelGoal_Response {
             return_code: 0,
@@ -98,7 +99,7 @@ unsafe fn release<T>(list: *mut rosidl_message_sequence<T>, allocator: &rcl_allo
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_goal_status_array_init(
+pub unsafe extern "C-unwind" fn rcl_action_goal_status_array_init(
     status_array: *mut rcl_action_goal_status_array_t,
     num_status: usize,
     allocator: rcl_allocator_t,
@@ -122,7 +123,7 @@ pub unsafe extern "C" fn rcl_action_goal_status_array_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_goal_status_array_fini(
+pub unsafe extern "C-unwind" fn rcl_action_goal_status_array_fini(
     status_array: *mut rcl_action_goal_status_array_t,
 ) -> rcl_ret_t {
     check_arg!(status_array, RCL_RET_INVALID_ARGUMENT);
@@ -132,7 +133,7 @@ pub unsafe extern "C" fn rcl_action_goal_status_array_fini(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_cancel_response_init(
+pub unsafe extern "C-unwind" fn rcl_action_cancel_response_init(
     cancel_response: *mut rcl_action_cancel_response_t,
     num_goals_canceling: usize,
     allocator: rcl_allocator_t,
@@ -159,7 +160,7 @@ pub unsafe extern "C" fn rcl_action_cancel_response_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_action_cancel_response_fini(
+pub unsafe extern "C-unwind" fn rcl_action_cancel_response_fini(
     cancel_response: *mut rcl_action_cancel_response_t,
 ) -> rcl_ret_t {
     check_arg!(cancel_response, RCL_RET_INVALID_ARGUMENT);

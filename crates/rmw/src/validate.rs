@@ -81,7 +81,7 @@ fn node_name_problem(name: &[u8]) -> Problem {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_validate_full_topic_name(
+pub unsafe extern "C-unwind" fn rmw_validate_full_topic_name(
     topic_name: *const c_char,
     validation_result: *mut c_int,
     invalid_index: *mut usize,
@@ -95,7 +95,7 @@ pub unsafe extern "C" fn rmw_validate_full_topic_name(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_validate_full_topic_name_with_size(
+pub unsafe extern "C-unwind" fn rmw_validate_full_topic_name_with_size(
     topic_name: *const c_char,
     topic_name_length: usize,
     validation_result: *mut c_int,
@@ -109,7 +109,7 @@ pub unsafe extern "C" fn rmw_validate_full_topic_name_with_size(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rmw_full_topic_name_validation_result_string(
+pub extern "C-unwind" fn rmw_full_topic_name_validation_result_string(
     validation_result: c_int,
 ) -> *const c_char {
     match validation_result {
@@ -134,7 +134,7 @@ pub extern "C" fn rmw_full_topic_name_validation_result_string(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_validate_namespace(
+pub unsafe extern "C-unwind" fn rmw_validate_namespace(
     namespace_: *const c_char,
     validation_result: *mut c_int,
     invalid_index: *mut usize,
@@ -145,7 +145,7 @@ pub unsafe extern "C" fn rmw_validate_namespace(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_validate_namespace_with_size(
+pub unsafe extern "C-unwind" fn rmw_validate_namespace_with_size(
     namespace_: *const c_char,
     namespace_length: usize,
     validation_result: *mut c_int,
@@ -158,7 +158,7 @@ pub unsafe extern "C" fn rmw_validate_namespace_with_size(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rmw_namespace_validation_result_string(
+pub extern "C-unwind" fn rmw_namespace_validation_result_string(
     validation_result: c_int,
 ) -> *const c_char {
     match validation_result {
@@ -189,7 +189,7 @@ pub extern "C" fn rmw_namespace_validation_result_string(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_validate_node_name(
+pub unsafe extern "C-unwind" fn rmw_validate_node_name(
     node_name: *const c_char,
     validation_result: *mut c_int,
     invalid_index: *mut usize,
@@ -202,7 +202,7 @@ pub unsafe extern "C" fn rmw_validate_node_name(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_validate_node_name_with_size(
+pub unsafe extern "C-unwind" fn rmw_validate_node_name_with_size(
     node_name: *const c_char,
     node_name_length: usize,
     validation_result: *mut c_int,
@@ -216,7 +216,7 @@ pub unsafe extern "C" fn rmw_validate_node_name_with_size(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rmw_node_name_validation_result_string(
+pub extern "C-unwind" fn rmw_node_name_validation_result_string(
     validation_result: c_int,
 ) -> *const c_char {
     match validation_result {

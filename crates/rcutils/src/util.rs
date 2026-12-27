@@ -1,7 +1,7 @@
 //! クレート内で共有する小さな道具。
 use core::ffi::{CStr, VaList, c_char, c_int};
 
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     pub fn vsnprintf(
         buffer: *mut c_char,
         size: usize,

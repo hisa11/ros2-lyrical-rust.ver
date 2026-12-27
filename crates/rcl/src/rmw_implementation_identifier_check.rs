@@ -36,7 +36,7 @@ macro_rules! read_variable {
 
 /// `RMW_IMPLEMENTATION` か `RCL_ASSERT_RMW_ID_MATCHES` があるとき、読み込まれたRMWと一致するか調べる。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_rmw_implementation_identifier_check() -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_rmw_implementation_identifier_check() -> rcl_ret_t {
     let allocator = rcutils_get_default_allocator();
     let requested = read_variable!("RMW_IMPLEMENTATION", allocator);
     let asserted = read_variable!("RCL_ASSERT_RMW_ID_MATCHES", allocator);

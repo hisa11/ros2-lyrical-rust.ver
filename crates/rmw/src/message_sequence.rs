@@ -10,7 +10,7 @@ use crate::util::alloc_array;
 macro_rules! sequence_functions {
     ($($init:ident, $fini:ident: $ty:ty, $element:ty;)*) => {$(
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $init(
+        pub unsafe extern "C-unwind" fn $init(
             sequence: *mut $ty,
             size: usize,
             allocator: *mut rcutils_allocator_t,
@@ -33,7 +33,7 @@ macro_rules! sequence_functions {
         }
 
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $fini(sequence: *mut $ty) -> rmw_ret_t {
+        pub unsafe extern "C-unwind" fn $fini(sequence: *mut $ty) -> rmw_ret_t {
             check_arg!(sequence, RMW_RET_INVALID_ARGUMENT);
             if !(*sequence).data.is_null() {
                 check_allocator!((*sequence).allocator, RMW_RET_INVALID_ARGUMENT);

@@ -8,7 +8,7 @@ use ros2_abi::rosidl::rosidl_sequence as Sequence;
 
 use crate::element::default_allocator;
 
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     fn rosidl_buffer_uint8_destroy(buffer_ptr: *mut c_void);
 }
 
@@ -109,22 +109,22 @@ macro_rules! primitive_sequences {
     ($($name:ident: $type:ty),* $(,)?) => {$(
         const _: () = {
             #[unsafe(export_name = concat!("rosidl_runtime_c__", stringify!($name), "__Sequence__init"))]
-            unsafe extern "C" fn sequence_init(sequence: *mut Sequence<$type>, size: usize) -> bool {
+            unsafe extern "C-unwind" fn sequence_init(sequence: *mut Sequence<$type>, size: usize) -> bool {
                 init(sequence, size)
             }
             #[unsafe(export_name = concat!("rosidl_runtime_c__", stringify!($name), "__Sequence__fini"))]
-            unsafe extern "C" fn sequence_fini(sequence: *mut Sequence<$type>) {
+            unsafe extern "C-unwind" fn sequence_fini(sequence: *mut Sequence<$type>) {
                 fini(sequence)
             }
             #[unsafe(export_name = concat!("rosidl_runtime_c__", stringify!($name), "__Sequence__are_equal"))]
-            unsafe extern "C" fn sequence_are_equal(
+            unsafe extern "C-unwind" fn sequence_are_equal(
                 lhs: *const Sequence<$type>,
                 rhs: *const Sequence<$type>,
             ) -> bool {
                 are_equal(lhs, rhs)
             }
             #[unsafe(export_name = concat!("rosidl_runtime_c__", stringify!($name), "__Sequence__copy"))]
-            unsafe extern "C" fn sequence_copy(
+            unsafe extern "C-unwind" fn sequence_copy(
                 input: *const Sequence<$type>,
                 output: *mut Sequence<$type>,
             ) -> bool {

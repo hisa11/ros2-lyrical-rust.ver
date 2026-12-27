@@ -90,7 +90,7 @@ unsafe fn analyze(text: *const u8) -> (rcl_lexeme_t, usize) {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_lexer_analyze(
+pub unsafe extern "C-unwind" fn rcl_lexer_analyze(
     text: *const c_char,
     lexeme: *mut rcl_lexeme_t,
     length: *mut usize,

@@ -16,7 +16,7 @@ use crate::util::autoinit_logging;
 static NEXT_INSTANCE_ID: AtomicU64 = AtomicU64::new(1);
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_init(
+pub unsafe extern "C-unwind" fn rcl_init(
     argc: c_int,
     argv: *const *const c_char,
     options: *const rcl_init_options_t,
@@ -227,7 +227,7 @@ unsafe fn set_enclave(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_shutdown(context: *mut rcl_context_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_shutdown(context: *mut rcl_context_t) -> rcl_ret_t {
     debug!(rcl_shutdown, c"Shutting down ROS client library, for context at address: %p", context);
     check_arg!(context, RCL_RET_INVALID_ARGUMENT);
     let implementation = (*context).r#impl;

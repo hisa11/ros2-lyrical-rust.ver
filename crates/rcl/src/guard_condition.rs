@@ -7,12 +7,12 @@ use ros2_abi::rmw::*;
 use ros2_abi::{check_allocator, check_arg, check_null_msg, set_error};
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_get_zero_initialized_guard_condition() -> rcl_guard_condition_t {
+pub extern "C-unwind" fn rcl_get_zero_initialized_guard_condition() -> rcl_guard_condition_t {
     rcl_guard_condition_t { context: null_mut(), r#impl: null_mut() }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_guard_condition_init(
+pub unsafe extern "C-unwind" fn rcl_guard_condition_init(
     guard_condition: *mut rcl_guard_condition_t,
     context: *mut rcl_context_t,
     options: rcl_guard_condition_options_t,
@@ -24,7 +24,7 @@ hidden!(rcl_guard_condition_init_from_rmw);
 
 /// `rmw_guard_condition` が null なら作り、そうでなければ借りて使う（破棄は持ち主が行う）。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_guard_condition_init_from_rmw(
+pub unsafe extern "C-unwind" fn rcl_guard_condition_init_from_rmw(
     guard_condition: *mut rcl_guard_condition_t,
     rmw_guard_condition: *const rmw_guard_condition_t,
     context: *mut rcl_context_t,
@@ -70,7 +70,7 @@ pub unsafe extern "C" fn rcl_guard_condition_init_from_rmw(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_guard_condition_fini(
+pub unsafe extern "C-unwind" fn rcl_guard_condition_fini(
     guard_condition: *mut rcl_guard_condition_t,
 ) -> rcl_ret_t {
     check_arg!(guard_condition, RCL_RET_INVALID_ARGUMENT);
@@ -94,13 +94,13 @@ pub unsafe extern "C" fn rcl_guard_condition_fini(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_guard_condition_get_default_options() -> rcl_guard_condition_options_t
-{
+pub unsafe extern "C-unwind" fn rcl_guard_condition_get_default_options()
+-> rcl_guard_condition_options_t {
     rcl_guard_condition_options_t { allocator: rcutils_get_default_allocator() }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_trigger_guard_condition(
+pub unsafe extern "C-unwind" fn rcl_trigger_guard_condition(
     guard_condition: *mut rcl_guard_condition_t,
 ) -> rcl_ret_t {
     if rcl_guard_condition_get_options(guard_condition).is_null() {
@@ -114,7 +114,7 @@ pub unsafe extern "C" fn rcl_trigger_guard_condition(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_guard_condition_get_options(
+pub unsafe extern "C-unwind" fn rcl_guard_condition_get_options(
     guard_condition: *const rcl_guard_condition_t,
 ) -> *const rcl_guard_condition_options_t {
     check_arg!(guard_condition, null());
@@ -124,7 +124,7 @@ pub unsafe extern "C" fn rcl_guard_condition_get_options(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_guard_condition_get_rmw_handle(
+pub unsafe extern "C-unwind" fn rcl_guard_condition_get_rmw_handle(
     guard_condition: *const rcl_guard_condition_t,
 ) -> *mut rmw_guard_condition_t {
     if rcl_guard_condition_get_options(guard_condition).is_null() {

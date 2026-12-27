@@ -16,14 +16,14 @@ use crate::variant::rcl_yaml_variant_copy;
 const INIT_NUM_NODE_ENTRIES: usize = 128;
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_yaml_node_struct_init(
+pub unsafe extern "C-unwind" fn rcl_yaml_node_struct_init(
     allocator: rcutils_allocator_t,
 ) -> *mut rcl_params_t {
     rcl_yaml_node_struct_init_with_capacity(INIT_NUM_NODE_ENTRIES, allocator)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_yaml_node_struct_init_with_capacity(
+pub unsafe extern "C-unwind" fn rcl_yaml_node_struct_init_with_capacity(
     capacity: usize,
     allocator: rcutils_allocator_t,
 ) -> *mut rcl_params_t {
@@ -58,7 +58,7 @@ pub unsafe extern "C" fn rcl_yaml_node_struct_init_with_capacity(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_yaml_node_struct_reallocate(
+pub unsafe extern "C-unwind" fn rcl_yaml_node_struct_reallocate(
     params_st: *mut rcl_params_t,
     new_capacity: usize,
     allocator: rcutils_allocator_t,
@@ -90,7 +90,7 @@ pub unsafe extern "C" fn rcl_yaml_node_struct_reallocate(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_yaml_node_struct_copy(
+pub unsafe extern "C-unwind" fn rcl_yaml_node_struct_copy(
     params_st: *const rcl_params_t,
 ) -> *mut rcl_params_t {
     check_arg!(params_st, null_mut());
@@ -145,7 +145,7 @@ unsafe fn copy_node(out: &mut rcl_params_t, from: &rcl_params_t, node_idx: usize
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_yaml_node_struct_fini(params_st: *mut rcl_params_t) {
+pub unsafe extern "C-unwind" fn rcl_yaml_node_struct_fini(params_st: *mut rcl_params_t) {
     let Some(params) = params_st.as_mut() else {
         return;
     };
@@ -166,7 +166,7 @@ pub unsafe extern "C" fn rcl_yaml_node_struct_fini(params_st: *mut rcl_params_t)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_parse_yaml_file(
+pub unsafe extern "C-unwind" fn rcl_parse_yaml_file(
     file_path: *const c_char,
     params_st: *mut rcl_params_t,
 ) -> bool {
@@ -199,7 +199,7 @@ pub unsafe extern "C" fn rcl_parse_yaml_file(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_parse_yaml_value(
+pub unsafe extern "C-unwind" fn rcl_parse_yaml_value(
     node_name: *const c_char,
     param_name: *const c_char,
     yaml_value: *const c_char,
@@ -235,7 +235,7 @@ pub unsafe extern "C" fn rcl_parse_yaml_value(
 
 /// 無ければ空のパラメータを作って返す（上流と同じ）。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_yaml_node_struct_get(
+pub unsafe extern "C-unwind" fn rcl_yaml_node_struct_get(
     node_name: *const c_char,
     param_name: *const c_char,
     params_st: *mut rcl_params_t,
@@ -305,7 +305,7 @@ unsafe fn print_value(value: &rcl_variant_t) {
 
 /// 呼び出し側の `printf` と出力順が入れ替わらないよう、libc の標準出力に書く。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_yaml_node_struct_print(params_st: *const rcl_params_t) {
+pub unsafe extern "C-unwind" fn rcl_yaml_node_struct_print(params_st: *const rcl_params_t) {
     let Some(params) = params_st.as_ref() else {
         return;
     };

@@ -14,12 +14,12 @@ use ros2_abi::{
 use crate::util::{print_error, print_error_line, resolve_failure, type_info};
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_get_zero_initialized_publisher() -> rcl_publisher_t {
+pub extern "C-unwind" fn rcl_get_zero_initialized_publisher() -> rcl_publisher_t {
     rcl_publisher_t { r#impl: null_mut() }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_publisher_init(
+pub unsafe extern "C-unwind" fn rcl_publisher_init(
     publisher: *mut rcl_publisher_t,
     node: *const rcl_node_t,
     type_support: *const rosidl_message_type_support_t,
@@ -120,7 +120,7 @@ unsafe fn create(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_publisher_fini(
+pub unsafe extern "C-unwind" fn rcl_publisher_fini(
     publisher: *mut rcl_publisher_t,
     node: *mut rcl_node_t,
 ) -> rcl_ret_t {
@@ -161,7 +161,7 @@ pub unsafe extern "C" fn rcl_publisher_fini(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_publisher_get_default_options() -> rcl_publisher_options_t {
+pub unsafe extern "C-unwind" fn rcl_publisher_get_default_options() -> rcl_publisher_options_t {
     let mut disable_loaned_message = false;
     if rcl_get_disable_loaned_message(&mut disable_loaned_message) != RCL_RET_OK {
         write_stderr!(c"Failed to get disable_loaned_message: ");
@@ -178,7 +178,7 @@ pub unsafe extern "C" fn rcl_publisher_get_default_options() -> rcl_publisher_op
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_borrow_loaned_message(
+pub unsafe extern "C-unwind" fn rcl_borrow_loaned_message(
     publisher: *const rcl_publisher_t,
     type_support: *const rosidl_message_type_support_t,
     ros_message: *mut *mut c_void,
@@ -194,7 +194,7 @@ pub unsafe extern "C" fn rcl_borrow_loaned_message(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_return_loaned_message_from_publisher(
+pub unsafe extern "C-unwind" fn rcl_return_loaned_message_from_publisher(
     publisher: *const rcl_publisher_t,
     loaned_message: *mut c_void,
 ) -> rcl_ret_t {
@@ -209,7 +209,7 @@ pub unsafe extern "C" fn rcl_return_loaned_message_from_publisher(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_publish(
+pub unsafe extern "C-unwind" fn rcl_publish(
     publisher: *const rcl_publisher_t,
     ros_message: *const c_void,
     allocation: *mut rmw_publisher_allocation_t,
@@ -229,7 +229,7 @@ pub unsafe extern "C" fn rcl_publish(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_publish_serialized_message(
+pub unsafe extern "C-unwind" fn rcl_publish_serialized_message(
     publisher: *const rcl_publisher_t,
     serialized_message: *const rcl_serialized_message_t,
     allocation: *mut rmw_publisher_allocation_t,
@@ -252,7 +252,7 @@ pub unsafe extern "C" fn rcl_publish_serialized_message(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_publish_loaned_message(
+pub unsafe extern "C-unwind" fn rcl_publish_loaned_message(
     publisher: *const rcl_publisher_t,
     ros_message: *mut c_void,
     allocation: *mut rmw_publisher_allocation_t,
@@ -271,7 +271,7 @@ pub unsafe extern "C" fn rcl_publish_loaned_message(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_publisher_assert_liveliness(
+pub unsafe extern "C-unwind" fn rcl_publisher_assert_liveliness(
     publisher: *const rcl_publisher_t,
 ) -> rcl_ret_t {
     if !rcl_publisher_is_valid(publisher) {
@@ -285,7 +285,7 @@ pub unsafe extern "C" fn rcl_publisher_assert_liveliness(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_publisher_wait_for_all_acked(
+pub unsafe extern "C-unwind" fn rcl_publisher_wait_for_all_acked(
     publisher: *const rcl_publisher_t,
     timeout: rcl_duration_value_t,
 ) -> rcl_ret_t {
@@ -310,7 +310,7 @@ pub unsafe extern "C" fn rcl_publisher_wait_for_all_acked(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_publisher_get_topic_name(
+pub unsafe extern "C-unwind" fn rcl_publisher_get_topic_name(
     publisher: *const rcl_publisher_t,
 ) -> *const c_char {
     if !rcl_publisher_is_valid_except_context(publisher) {
@@ -320,7 +320,7 @@ pub unsafe extern "C" fn rcl_publisher_get_topic_name(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_publisher_get_options(
+pub unsafe extern "C-unwind" fn rcl_publisher_get_options(
     publisher: *const rcl_publisher_t,
 ) -> *const rcl_publisher_options_t {
     if !rcl_publisher_is_valid_except_context(publisher) {
@@ -330,7 +330,7 @@ pub unsafe extern "C" fn rcl_publisher_get_options(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_publisher_get_rmw_handle(
+pub unsafe extern "C-unwind" fn rcl_publisher_get_rmw_handle(
     publisher: *const rcl_publisher_t,
 ) -> *mut rmw_publisher_t {
     if !rcl_publisher_is_valid_except_context(publisher) {
@@ -340,7 +340,7 @@ pub unsafe extern "C" fn rcl_publisher_get_rmw_handle(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_publisher_get_context(
+pub unsafe extern "C-unwind" fn rcl_publisher_get_context(
     publisher: *const rcl_publisher_t,
 ) -> *mut rcl_context_t {
     if !rcl_publisher_is_valid_except_context(publisher) {
@@ -350,7 +350,7 @@ pub unsafe extern "C" fn rcl_publisher_get_context(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_publisher_is_valid(publisher: *const rcl_publisher_t) -> bool {
+pub unsafe extern "C-unwind" fn rcl_publisher_is_valid(publisher: *const rcl_publisher_t) -> bool {
     if !rcl_publisher_is_valid_except_context(publisher) {
         return false;
     }
@@ -364,7 +364,7 @@ pub unsafe extern "C" fn rcl_publisher_is_valid(publisher: *const rcl_publisher_
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_publisher_is_valid_except_context(
+pub unsafe extern "C-unwind" fn rcl_publisher_is_valid_except_context(
     publisher: *const rcl_publisher_t,
 ) -> bool {
     check_null_msg!(publisher, c"publisher pointer is invalid", false);
@@ -375,7 +375,7 @@ pub unsafe extern "C" fn rcl_publisher_is_valid_except_context(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_publisher_get_subscription_count(
+pub unsafe extern "C-unwind" fn rcl_publisher_get_subscription_count(
     publisher: *const rcl_publisher_t,
     subscription_count: *mut usize,
 ) -> rcl_ret_t {
@@ -394,7 +394,7 @@ pub unsafe extern "C" fn rcl_publisher_get_subscription_count(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_publisher_get_actual_qos(
+pub unsafe extern "C-unwind" fn rcl_publisher_get_actual_qos(
     publisher: *const rcl_publisher_t,
 ) -> *const rmw_qos_profile_t {
     if !rcl_publisher_is_valid_except_context(publisher) {
@@ -404,7 +404,7 @@ pub unsafe extern "C" fn rcl_publisher_get_actual_qos(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_publisher_can_loan_messages(
+pub unsafe extern "C-unwind" fn rcl_publisher_can_loan_messages(
     publisher: *const rcl_publisher_t,
 ) -> bool {
     if !rcl_publisher_is_valid(publisher) {

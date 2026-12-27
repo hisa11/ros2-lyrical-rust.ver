@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """配布用 .so の逆アセンブルから、panic / abort に届く呼び出しをRust側のソースの行で列挙する。
 
-panic=abort なので、ここに残った行に実行が届くとプロセスが終わる。
+panic は `extern "C-unwind"` を通って C / C++ の呼び出し側へ抜け、そこで必ずプロセスを終わらせる。
+ここに残った行に実行が届くと落ちる。
+次の2つは数えない。どちらもコンパイラが必ず置くもので、例外の後片付け中にさらに例外が出たとき
+（C++ の std::terminate と同じ場面）と、`fork` や読み込み時の関数から例外が出たときだけ届く:
+panic_in_cleanup, panic_cannot_unwind
 使い方: tools/panic_sites.py [--check] target/overlay/lib/*.so
 --check は tools/panic_sites.txt に無い場所があれば失敗する。
 """
@@ -15,6 +19,7 @@ FATAL = re.compile(
     r"core::panicking|::(unwrap_failed|expect_failed|slice_error_fail\w*|slice_index_fail|panic\w*)$"
     r"|handle_alloc_error|raw_vec::(handle_error|capacity_overflow)|panic_access_error|process::abort|abort_internal"
 )
+COMPILER_GUARD = re.compile(r"::panic_(in_cleanup|cannot_unwind)$")
 
 
 def sites(library: str) -> dict[str, set[str]]:
@@ -27,7 +32,7 @@ def sites(library: str) -> dict[str, set[str]]:
             function = m[1]
         elif m := re.match(r"^\s*([0-9a-f]+):\s+(?:call|jmp)\s+[0-9a-f]+ <(.*?)(?:\+0x[0-9a-f]+)?>", line):
             target = re.sub(r"::<.*>$", "", m[2])
-            if FATAL.search(target) and not FATAL.search(function):
+            if FATAL.search(target) and not FATAL.search(function) and not COMPILER_GUARD.search(target):
                 # 戻り番地ではなく、呼び出し命令そのものの位置を引く
                 calls.append((m[1], target.split("::")[-1]))
     if not calls:

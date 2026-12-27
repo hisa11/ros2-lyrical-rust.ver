@@ -70,7 +70,7 @@ const _: () = {
     assert!(core::mem::offset_of!(yaml_event_t, start_mark) == 56);
 };
 
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     pub fn yaml_parser_initialize(parser: *mut yaml_parser_t) -> c_int;
     pub fn yaml_parser_delete(parser: *mut yaml_parser_t);
     pub fn yaml_parser_set_input_string(

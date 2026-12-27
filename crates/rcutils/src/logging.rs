@@ -4,12 +4,14 @@
 //!
 //! - 全ロガーの実効レベルの最小と最大を1つのatomicに持つ（[`Gate`]）。大半の呼び出しは
 //!   これだけで決まり、名前を読まない。
-//! - 決まらないときだけ読み取りロックを取り、名前を1回なめる間に全ての祖先を調べる。
+//! - 決まらないときだけ表を引き、名前を1回なめる間に全ての祖先を調べる。
+//! - 読む側はロックを取らず、書く側を待たない（[`Reading`]）。実時間スレッドが、レベルを変えている
+//!   優先度の低いスレッドを待つことはない。
 //! - ユーザのコード（アロケータ、出力ハンドラ）はロックの外で呼ぶ。
 use core::ffi::{CStr, VaList, c_char, c_int, c_void};
-use core::ptr::{null, null_mut};
-use core::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, RwLock, RwLockReadGuard, RwLockWriteGuard};
+use core::ptr::{NonNull, null, null_mut};
+use core::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use ros2_abi::rcutils::*;
 use ros2_abi::{
@@ -69,67 +71,111 @@ fn severity_name(severity: c_int) -> Option<&'static CStr> {
 
 // ---- ロガーごとのレベル ----
 
-#[derive(Clone, Copy)]
+/// 表の1項目。`name` を最後に書いて公開し、そのあと変わるのは `level` だけ。
 struct Entry {
     /// nullなら空き。
-    name: *mut c_char,
-    len: usize,
-    hash: usize,
-    level: c_int,
+    name: AtomicPtr<c_char>,
+    len: AtomicUsize,
+    hash: AtomicUsize,
+    level: AtomicI32,
 }
-const VACANT: Entry = Entry { name: null_mut(), len: 0, hash: 0, level: 0 };
 
-/// 開番地法の表。要素の削除は [`Levels::release`] でまとめて行うときだけ。
-struct Levels {
-    entries: *mut Entry,
-    /// 0か2の冪。
-    capacity: usize,
-    size: usize,
+impl Entry {
+    /// 空きなら `None`。
+    fn name(&self) -> Option<&[u8]> {
+        let name = self.name.load(Ordering::Acquire);
+        // SAFETY: `name` は `len` バイトの複製を指し、表を解放するまで残る。`len` は先に書いてある。
+        (!name.is_null()).then(|| unsafe {
+            core::slice::from_raw_parts(name.cast::<u8>(), self.len.load(Ordering::Relaxed))
+        })
+    }
+
+    fn set(&self, name: *mut c_char, len: usize, hash: usize, level: c_int) {
+        self.len.store(len, Ordering::Relaxed);
+        self.hash.store(hash, Ordering::Relaxed);
+        self.level.store(level, Ordering::Relaxed);
+        self.name.store(name, Ordering::Release);
+    }
 }
+
+/// `capacity` 個の [`Entry`] が後ろに続く。
+struct Header {
+    /// 2の冪。
+    capacity: usize,
+    size: AtomicUsize,
+    /// 使わなくなった表の列の次。[`WRITER`] を持って触る。
+    next_retired: AtomicPtr<Header>,
+}
+
+/// 開番地法の表。項目は増えるだけで、減るのは [`Levels::release`] で全部を消すとき。
+#[derive(Clone, Copy)]
+struct Levels(NonNull<Header>);
 
 const INITIAL_LEVELS: usize = 8;
 
 impl Levels {
-    const EMPTY: Self = Self { entries: null_mut(), capacity: 0, size: 0 };
-
-    fn entries(&self) -> &[Entry] {
-        if self.capacity == 0 {
-            return &[];
+    /// 空の表を作る。
+    unsafe fn allocate(allocator: &rcutils_allocator_t, capacity: usize) -> Option<Self> {
+        let bytes = size_of::<Header>() + capacity * size_of::<Entry>();
+        let header = NonNull::new(allocator.alloc(bytes).cast::<Header>())?;
+        header.write(Header {
+            capacity,
+            size: AtomicUsize::new(0),
+            next_retired: AtomicPtr::new(null_mut()),
+        });
+        let entries = header.add(1).cast::<Entry>();
+        for i in 0..capacity {
+            entries.add(i).write(Entry {
+                name: AtomicPtr::new(null_mut()),
+                len: AtomicUsize::new(0),
+                hash: AtomicUsize::new(0),
+                level: AtomicI32::new(0),
+            });
         }
-        // SAFETY: `entries` は `capacity` 個の初期化済み要素を指す。
-        unsafe { core::slice::from_raw_parts(self.entries, self.capacity) }
+        Some(Self(header))
     }
 
-    /// 一致する要素、または入れるべき空きの位置。表が空ならNone。
-    fn position(&self, hash: usize, name: &[u8]) -> Option<usize> {
+    fn header(&self) -> &Header {
+        // SAFETY: 生きている表だけを `Levels` として持つ（読み手は `Reading`、書き手は `WRITER`）。
+        unsafe { self.0.as_ref() }
+    }
+
+    fn entries(&self) -> &[Entry] {
+        // SAFETY: `allocate` が、すぐ後ろに `capacity` 個を初期化してある。
+        unsafe {
+            core::slice::from_raw_parts(
+                self.0.add(1).cast::<Entry>().as_ptr(),
+                self.header().capacity,
+            )
+        }
+    }
+
+    /// 一致する項目、または入れるべき空き。
+    fn find(&self, hash: usize, name: &[u8]) -> Option<&Entry> {
         let entries = self.entries();
         let mask = entries.len().checked_sub(1)?;
         let mut at = hash & mask;
         loop {
             let entry = entries.get(at)?;
-            if entry.name.is_null()
-                || (entry.hash == hash && entry.len == name.len()) && {
-                    // SAFETY: 空きでない要素の `name` は `len` バイトの複製を指す。
-                    unsafe {
-                        core::slice::from_raw_parts(entry.name.cast::<u8>(), entry.len) == name
-                    }
+            match entry.name() {
+                None => return Some(entry),
+                Some(used) if entry.hash.load(Ordering::Relaxed) == hash && used == name => {
+                    return Some(entry);
                 }
-            {
-                return Some(at);
+                // 負荷率を3/4未満に保つので、必ず空きに当たる。
+                Some(_) => at = (at + 1) & mask,
             }
-            // 負荷率を3/4未満に保つので、必ず空きに当たる。
-            at = (at + 1) & mask;
         }
     }
 
     fn get(&self, hash: usize, name: &[u8]) -> Option<c_int> {
-        let entry = self.entries().get(self.position(hash, name)?)?;
-        (!entry.name.is_null()).then_some(entry.level)
+        let entry = self.find(hash, name)?;
+        entry.name().map(|_| entry.level.load(Ordering::Relaxed))
     }
 
     /// 自分から祖先へたどって最初に見つかる、UNSETでないレベル。
     fn effective(&self, name: &[u8]) -> Option<c_int> {
-        if self.size == 0 {
+        if self.header().size.load(Ordering::Relaxed) == 0 {
             return None;
         }
         // 先頭からなめる間に、'.' の手前までの名前（＝祖先）のハッシュが順に得られる。
@@ -153,42 +199,52 @@ impl Levels {
         found
     }
 
-    unsafe fn allocate(allocator: &rcutils_allocator_t, capacity: usize) -> *mut Entry {
-        let entries = allocator.alloc(capacity * size_of::<Entry>()).cast::<Entry>();
-        if !entries.is_null() {
-            for i in 0..capacity {
-                entries.add(i).write(VACANT);
+    fn is_full(&self) -> bool {
+        let header = self.header();
+        header.size.load(Ordering::Relaxed) + 1 > header.capacity / 4 * 3
+    }
+
+    /// 無い名前を足す。[`WRITER`] を持つか、公開する前の表に対して呼ぶ。
+    fn insert(&self, name: *mut c_char, len: usize, hash: usize, level: c_int) {
+        // SAFETY: 呼び出し側が、`len` バイトの名前を渡す。
+        let key = unsafe { core::slice::from_raw_parts(name.cast::<u8>(), len) };
+        if let Some(entry) = self.find(hash, key) {
+            entry.set(name, len, hash, level);
+            self.header().size.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    /// 項目をすべて `other` から写す。名前の文字列は共有する。
+    fn copy_from(&self, other: Self) {
+        for entry in other.entries() {
+            if let Some(name) = entry.name() {
+                self.insert(
+                    entry.name.load(Ordering::Relaxed),
+                    name.len(),
+                    entry.hash.load(Ordering::Relaxed),
+                    entry.level.load(Ordering::Relaxed),
+                );
             }
         }
-        entries
     }
 
-    fn is_full(&self) -> bool {
-        self.size + 1 > self.capacity / 4 * 3
-    }
-
-    /// `entries`（空の表）へ引っ越し、不要になった古い領域を返す。
-    unsafe fn rehash_into(&mut self, entries: *mut Entry, capacity: usize) -> *mut Entry {
-        let old = core::mem::replace(self, Self { entries, capacity, size: 0 });
-        for entry in old.entries().iter().filter(|entry| !entry.name.is_null()) {
-            self.insert(*entry);
-        }
-        old.entries
-    }
-
-    unsafe fn insert(&mut self, entry: Entry) {
-        let name = core::slice::from_raw_parts(entry.name.cast::<u8>(), entry.len);
-        if let Some(at) = self.position(entry.hash, name) {
-            *self.entries.add(at) = entry;
-            self.size += 1;
-        }
-    }
-
+    /// 名前の文字列ごと解放する。
     unsafe fn release(self, allocator: &rcutils_allocator_t) {
-        for entry in self.entries().iter().filter(|entry| !entry.name.is_null()) {
-            allocator.free(entry.name.cast());
+        for entry in self.entries() {
+            let name = entry.name.load(Ordering::Relaxed);
+            if !name.is_null() {
+                allocator.free(name.cast());
+            }
         }
-        allocator.free(self.entries.cast());
+        allocator.free(self.0.as_ptr().cast());
+    }
+}
+
+/// [`Writer::retired`] から切り離した列を解放する。名前は新しい表が使っているので残す。
+unsafe fn release_retired(mut retired: *mut Header, allocator: &rcutils_allocator_t) {
+    while let Some(header) = NonNull::new(retired) {
+        retired = header.as_ref().next_retired.load(Ordering::Relaxed);
+        allocator.free(header.as_ptr().cast());
     }
 }
 
@@ -295,51 +351,122 @@ enum Colorize {
     IfTerminal,
 }
 
-struct State {
+/// 初期化で決まり、終了まで変わらない設定。
+struct Config {
     allocator: rcutils_allocator_t,
-    levels: Levels,
-    /// falseの間は `levels` を使わない（初期化に失敗した、または終了済み）。
-    levels_valid: bool,
-    format: Option<Arc<Format>>,
+    format: Format,
     stream: *mut libc::FILE,
     colorize: Colorize,
 }
-// SAFETY: 中のポインタは、このロックの下で管理する確保済み領域と、libcが排他するFILE。
-unsafe impl Send for State {}
-unsafe impl Sync for State {}
+// SAFETY: allocator はどのスレッドから使ってもよいものを渡すのが呼び出し側との契約。FILE は libc が排他する。
+unsafe impl Send for Config {}
+// SAFETY: 同上。
+unsafe impl Sync for Config {}
 
-static STATE: RwLock<State> = RwLock::new(State {
+/// 使用中の表。初期化に失敗した、または終了済みの間は null。差し替えるのは `WRITER` を持つスレッド。
+static LEVELS: AtomicPtr<Header> = AtomicPtr::new(null_mut());
+/// `Arc::into_raw` したもの。初期化していない間は null。
+static CONFIG: AtomicPtr<Config> = AtomicPtr::new(null_mut());
+
+/// 書き換える側だけが触る状態。
+struct Writer {
+    allocator: rcutils_allocator_t,
+    /// 初期化と終了のたびに進む。`allocator` が替わったかもしれないことを表す。
+    generation: u64,
+    /// 大きい表に引っ越したあと、読み手がまだ見ているかもしれない表の列。
+    /// 引っ越すたびに倍になるので、合計しても使用中の表を超えない。
+    retired: *mut Header,
+}
+// SAFETY: 指す先は、このロックの下で管理する確保済み領域。
+unsafe impl Send for Writer {}
+
+static WRITER: Mutex<Writer> = Mutex::new(Writer {
     allocator: rcutils_allocator_t::ZERO,
-    levels: Levels::EMPTY,
-    levels_valid: false,
-    format: None,
-    stream: null_mut(),
-    colorize: Colorize::IfTerminal,
+    generation: 0,
+    retired: null_mut(),
 });
 
-/// 初期化と終了を直列にする。`STATE` より先に取る。
+impl Writer {
+    fn levels(&self) -> Option<Levels> {
+        NonNull::new(LEVELS.load(Ordering::Relaxed)).map(Levels)
+    }
+
+    /// `old` を `new` に差し替える。`new` には、もう全部の項目が入っていること。
+    fn replace_levels(&mut self, old: Levels, new: Levels) {
+        LEVELS.store(new.0.as_ptr(), Ordering::SeqCst);
+        old.header().next_retired.store(self.retired, Ordering::Relaxed);
+        self.retired = old.0.as_ptr();
+    }
+
+    /// 解放してよい古い表の列。読み手がいる間は次の機会に回す。
+    fn take_retired(&mut self) -> *mut Header {
+        if READERS.load(Ordering::SeqCst) != 0 {
+            return null_mut();
+        }
+        core::mem::replace(&mut self.retired, null_mut())
+    }
+}
+
+/// 初期化と終了を直列にする。`WRITER` より先に取る。
 static LIFECYCLE: Mutex<()> = Mutex::new(());
 
 static DEFAULT_LOGGER_LEVEL: AtomicI32 = AtomicI32::new(0);
 static OUTPUT_HANDLER: AtomicPtr<c_void> = AtomicPtr::new(null_mut());
 static GATE: Gate = Gate(AtomicU64::new(Gate::pack(c_int::MIN, c_int::MAX)));
 
-// panicはabortなのでロックが汚染されることはない。
-fn read_state() -> RwLockReadGuard<'static, State> {
-    if let Ok(state) = STATE.try_read() {
-        return state;
+/// [`Reading`] を持っているスレッドの数。
+static READERS: AtomicUsize = AtomicUsize::new(0);
+
+/// 持っている間は、そのあいだに読んだ表と設定が解放されない。読み手は何も待たない。
+///
+/// 数えてから番地を読む。書き手は番地を差し替えてから数を見る（どちらも `SeqCst`）。
+/// 書き手が0を見たなら、あとから来る読み手は必ず新しい番地を読む。
+/// 持ったままユーザのコードを呼ばないこと。
+struct Reading(());
+
+impl Reading {
+    fn start() -> Self {
+        READERS.fetch_add(1, Ordering::SeqCst);
+        Self(())
     }
-    // 待つと `errno` が変わる。ログのマクロは有効かどうかを調べたあとで引数を評価するので、
-    // 戻しておかないと `strerror(errno)` の文面が変わる。
-    // SAFETY: このスレッドの `errno`。
-    let errno = unsafe { &mut *libc::__errno_location() };
-    let saved = *errno;
-    let state = STATE.read().unwrap_or_else(|poisoned| poisoned.into_inner());
-    *errno = saved;
-    state
+
+    fn levels(&self) -> Option<Levels> {
+        NonNull::new(LEVELS.load(Ordering::SeqCst)).map(Levels)
+    }
+
+    fn config(&self) -> Option<Arc<Config>> {
+        let config = CONFIG.load(Ordering::SeqCst);
+        // SAFETY: `CONFIG` が持つ参照は、読み手がいなくなるまで捨てられない。
+        (!config.is_null()).then(|| unsafe {
+            Arc::increment_strong_count(config);
+            Arc::from_raw(config)
+        })
+    }
 }
-fn write_state() -> RwLockWriteGuard<'static, State> {
-    STATE.write().unwrap_or_else(|poisoned| poisoned.into_inner())
+
+impl Drop for Reading {
+    fn drop(&mut self) {
+        READERS.fetch_sub(1, Ordering::Release);
+    }
+}
+
+/// 差し替える前の表や設定を見ている読み手がいなくなるまで待つ。初期化と終了だけが使う。
+fn wait_for_readers() {
+    let mut tries = 0;
+    while READERS.load(Ordering::SeqCst) != 0 {
+        if tries < 1000 {
+            tries += 1;
+            core::hint::spin_loop();
+        } else {
+            // 優先度の低い読み手に順番を渡すため、譲るのではなく眠る。
+            // SAFETY: 前提は無い。
+            unsafe { libc::usleep(50) };
+        }
+    }
+}
+
+fn lock_writer() -> MutexGuard<'static, Writer> {
+    WRITER.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 fn lock_lifecycle() -> MutexGuard<'static, ()> {
     LIFECYCLE.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -350,7 +477,7 @@ mod fork {
     use super::*;
     use core::cell::UnsafeCell;
 
-    type Locks = (RwLockWriteGuard<'static, State>, MutexGuard<'static, ()>);
+    type Locks = (MutexGuard<'static, Writer>, MutexGuard<'static, ()>);
     struct Held(UnsafeCell<Option<Locks>>);
     // SAFETY: 中身は、両方のロックを持っているスレッドだけが触る。
     unsafe impl Sync for Held {}
@@ -358,8 +485,8 @@ mod fork {
 
     unsafe extern "C" fn prepare() {
         let lifecycle = lock_lifecycle();
-        let state = write_state();
-        *HELD.0.get() = Some((state, lifecycle));
+        let writer = lock_writer();
+        *HELD.0.get() = Some((writer, lifecycle));
     }
 
     unsafe extern "C" fn release() {
@@ -368,7 +495,13 @@ mod fork {
         drop(locks);
     }
 
-    ros2_abi::at_fork!(prepare, release, release);
+    unsafe extern "C" fn release_in_child() {
+        // 読んでいる途中だった他のスレッドは、子にはいない。
+        READERS.store(0, Ordering::Relaxed);
+        release();
+    }
+
+    ros2_abi::at_fork!(prepare, release, release_in_child);
 }
 
 /// 設定されている全レベル（既定値を含む）の最小と最大。
@@ -395,21 +528,19 @@ impl Gate {
         }
     }
 
-    /// `state` の書き込みロックを持ったまま呼ぶ。
-    fn refresh(&self, state: &State) {
+    /// `WRITER` を持ったまま呼ぶ。
+    fn refresh(&self, writer: &Writer) {
         let default = DEFAULT_LOGGER_LEVEL.load(Ordering::Relaxed);
         // -1 はエラーを表す値と重なるので、必ず遅い経路で扱う。
-        let (min, max) = if !state.levels_valid || default == -1 {
-            (c_int::MIN, c_int::MAX)
-        } else {
-            state
-                .levels
+        let (min, max) = match writer.levels() {
+            Some(levels) if default != -1 => levels
                 .entries()
                 .iter()
-                .filter(|entry| !entry.name.is_null() && entry.level != RCUTILS_LOG_SEVERITY_UNSET)
-                .fold((default, default), |(min, max), entry| {
-                    (min.min(entry.level), max.max(entry.level))
-                })
+                .filter(|entry| entry.name().is_some())
+                .map(|entry| entry.level.load(Ordering::Relaxed))
+                .filter(|&level| level != RCUTILS_LOG_SEVERITY_UNSET)
+                .fold((default, default), |(min, max), level| (min.min(level), max.max(level))),
+            _ => (c_int::MIN, c_int::MAX),
         };
         self.0.store(Self::pack(min, max), Ordering::Relaxed);
     }
@@ -445,19 +576,19 @@ unsafe fn report_error() {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_logging_initialize() -> rcutils_ret_t {
+pub unsafe extern "C-unwind" fn rcutils_logging_initialize() -> rcutils_ret_t {
     rcutils_logging_initialize_with_allocator(crate::allocator::DEFAULT)
 }
 
 /// 最初に渡された有効なアロケータだけが使われる。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_logging_allocator_initialize(
+pub unsafe extern "C-unwind" fn rcutils_logging_allocator_initialize(
     allocator: *const rcutils_allocator_t,
 ) -> rcutils_ret_t {
     check_allocator!(allocator, c"invalid allocator", RCUTILS_RET_INVALID_ARGUMENT);
-    let mut state = write_state();
-    if !allocator_is_valid(&state.allocator) {
-        state.allocator = *allocator;
+    let mut writer = lock_writer();
+    if !allocator_is_valid(&writer.allocator) {
+        writer.allocator = *allocator;
     }
     RCUTILS_RET_OK
 }
@@ -514,7 +645,7 @@ unsafe fn default_level_from_env(allocator: rcutils_allocator_t) -> c_int {
 }
 
 unsafe fn stream_from_env() -> Result<*mut libc::FILE, rcutils_ret_t> {
-    unsafe extern "C" {
+    unsafe extern "C-unwind" {
         static stdout: *mut libc::FILE;
         static stderr: *mut libc::FILE;
     }
@@ -569,11 +700,9 @@ unsafe fn format_from_env() -> Format {
 
 /// 初期化で決める設定。
 struct Settings {
-    stream: *mut libc::FILE,
-    colorize: Colorize,
-    format: Arc<Format>,
-    /// `INITIAL_LEVELS` 個ぶんの空の表
-    entries: *mut Entry,
+    config: Arc<Config>,
+    /// 空の表
+    levels: Levels,
 }
 
 impl Settings {
@@ -586,20 +715,20 @@ impl Settings {
                 Ok(Some(true)) => Colorize::Always,
                 Err(()) => return Err(RCUTILS_RET_INVALID_ARGUMENT),
             };
-        let format = Arc::new(format_from_env());
-        let entries = Levels::allocate(allocator, INITIAL_LEVELS);
-        if entries.is_null() {
+        let config =
+            Arc::new(Config { allocator: *allocator, format: format_from_env(), stream, colorize });
+        let Some(levels) = Levels::allocate(allocator, INITIAL_LEVELS) else {
             set_error!(
                 c"Failed to initialize map for logger severities [error not set]. Severities will not be configurable."
             );
             return Err(RCUTILS_RET_ERROR);
-        }
-        Ok(Self { stream, colorize, format, entries })
+        };
+        Ok(Self { config, levels })
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_logging_initialize_with_allocator(
+pub unsafe extern "C-unwind" fn rcutils_logging_initialize_with_allocator(
     allocator: rcutils_allocator_t,
 ) -> rcutils_ret_t {
     if g_rcutils_logging_initialized.load(Ordering::Acquire) {
@@ -614,7 +743,7 @@ pub unsafe extern "C" fn rcutils_logging_initialize_with_allocator(
         check_allocator!(&allocator, c"invalid allocator", RCUTILS_RET_INVALID_ARGUMENT);
         OUTPUT_HANDLER
             .store(rcutils_logging_console_output_handler as *mut c_void, Ordering::Release);
-        let preset = read_state().allocator;
+        let preset = lock_writer().allocator;
         if allocator_is_valid(&preset) { preset } else { allocator }
     };
 
@@ -627,7 +756,7 @@ pub unsafe extern "C" fn rcutils_logging_initialize_with_allocator(
         // 準備している間に、他のスレッドか、アロケータの出したログが初期化を終えた。
         drop(lifecycle);
         if let Ok(settings) = settings {
-            allocator.free(settings.entries.cast());
+            settings.levels.release(&allocator);
         }
         return RCUTILS_RET_OK;
     }
@@ -637,15 +766,10 @@ pub unsafe extern "C" fn rcutils_logging_initialize_with_allocator(
         Err(ret) => return ret,
     };
     let old = {
-        let mut state = write_state();
-        state.allocator = allocator;
-        state.format = Some(settings.format);
-        state.stream = settings.stream;
-        state.colorize = settings.colorize;
-        state.levels_valid = true;
-        let levels = Levels { entries: settings.entries, capacity: INITIAL_LEVELS, size: 0 };
-        let old = core::mem::replace(&mut state.levels, levels);
-        GATE.refresh(&state);
+        let mut writer = lock_writer();
+        writer.allocator = allocator;
+        let old = Published::replace(&mut writer, Some(settings));
+        GATE.refresh(&writer);
         old
     };
     g_rcutils_logging_initialized.store(true, Ordering::Release);
@@ -655,24 +779,62 @@ pub unsafe extern "C" fn rcutils_logging_initialize_with_allocator(
     RCUTILS_RET_OK
 }
 
+/// 読み手に見えていた表と設定。
+struct Published {
+    config: *mut Config,
+    levels: *mut Header,
+    retired: *mut Header,
+}
+
+impl Published {
+    /// 公開しているものを `settings` に差し替え、それまでのものを返す。
+    fn replace(writer: &mut Writer, settings: Option<Settings>) -> Self {
+        let (config, levels) = match settings {
+            Some(settings) => {
+                (Arc::into_raw(settings.config).cast_mut(), settings.levels.0.as_ptr())
+            }
+            None => (null_mut(), null_mut()),
+        };
+        writer.generation += 1;
+        Self {
+            config: CONFIG.swap(config, Ordering::SeqCst),
+            levels: LEVELS.swap(levels, Ordering::SeqCst),
+            retired: core::mem::replace(&mut writer.retired, null_mut()),
+        }
+    }
+
+    /// 見ている読み手がいなくなるのを待って解放する。
+    unsafe fn release(self, allocator: &rcutils_allocator_t) {
+        if self.config.is_null() && self.levels.is_null() {
+            return;
+        }
+        wait_for_readers();
+        if !self.config.is_null() {
+            drop(Arc::from_raw(self.config));
+        }
+        if let Some(levels) = NonNull::new(self.levels) {
+            Levels(levels).release(allocator);
+        }
+        release_retired(self.retired, allocator);
+    }
+}
+
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_logging_shutdown() -> rcutils_ret_t {
+pub unsafe extern "C-unwind" fn rcutils_logging_shutdown() -> rcutils_ret_t {
     let lifecycle = lock_lifecycle();
     if !g_rcutils_logging_initialized.load(Ordering::Acquire) {
         return RCUTILS_RET_OK;
     }
-    let (levels, allocator) = {
-        let mut state = write_state();
-        state.levels_valid = false;
-        state.format = None;
-        let levels = core::mem::replace(&mut state.levels, Levels::EMPTY);
-        let allocator = core::mem::replace(&mut state.allocator, rcutils_allocator_t::ZERO);
-        GATE.refresh(&state);
+    let (old, allocator) = {
+        let mut writer = lock_writer();
+        let old = Published::replace(&mut writer, None);
+        let allocator = core::mem::replace(&mut writer.allocator, rcutils_allocator_t::ZERO);
+        GATE.refresh(&writer);
         g_rcutils_logging_initialized.store(false, Ordering::Release);
-        (levels, allocator)
+        (old, allocator)
     };
     drop(lifecycle);
-    levels.release(&allocator);
+    old.release(&allocator);
     RCUTILS_RET_OK
 }
 
@@ -680,7 +842,7 @@ pub unsafe extern "C" fn rcutils_logging_shutdown() -> rcutils_ret_t {
 
 /// 大文字小文字を区別しない。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_logging_severity_level_from_string(
+pub unsafe extern "C-unwind" fn rcutils_logging_severity_level_from_string(
     severity_string: *const c_char,
     allocator: rcutils_allocator_t,
     severity: *mut c_int,
@@ -713,38 +875,40 @@ fn output_handler() -> rcutils_logging_output_handler_t {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcutils_logging_get_output_handler() -> rcutils_logging_output_handler_t {
+pub extern "C-unwind" fn rcutils_logging_get_output_handler() -> rcutils_logging_output_handler_t {
     autoinit();
     output_handler()
 }
 
 /// nullを渡すと出力しなくなる。
 #[unsafe(no_mangle)]
-pub extern "C" fn rcutils_logging_set_output_handler(function: rcutils_logging_output_handler_t) {
+pub extern "C-unwind" fn rcutils_logging_set_output_handler(
+    function: rcutils_logging_output_handler_t,
+) {
     autoinit();
     let handler = function.map_or(null_mut(), |handler| handler as *mut c_void);
     OUTPUT_HANDLER.store(handler, Ordering::Release);
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcutils_logging_get_default_logger_level() -> c_int {
+pub extern "C-unwind" fn rcutils_logging_get_default_logger_level() -> c_int {
     autoinit();
     DEFAULT_LOGGER_LEVEL.load(Ordering::Relaxed)
 }
 
 /// UNSETを渡すと既定値（INFO）に戻る。
 #[unsafe(no_mangle)]
-pub extern "C" fn rcutils_logging_set_default_logger_level(level: c_int) {
+pub extern "C-unwind" fn rcutils_logging_set_default_logger_level(level: c_int) {
     autoinit();
     let level = if level == RCUTILS_LOG_SEVERITY_UNSET { DEFAULT_LEVEL } else { level };
-    let state = write_state();
+    let writer = lock_writer();
     DEFAULT_LOGGER_LEVEL.store(level, Ordering::Relaxed);
-    GATE.refresh(&state);
+    GATE.refresh(&writer);
 }
 
 /// 祖先をたどらず、その名前に設定された値だけを返す。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_logging_get_logger_level(name: *const c_char) -> c_int {
+pub unsafe extern "C-unwind" fn rcutils_logging_get_logger_level(name: *const c_char) -> c_int {
     if name.is_null() {
         autoinit();
         return -1;
@@ -753,7 +917,7 @@ pub unsafe extern "C" fn rcutils_logging_get_logger_level(name: *const c_char) -
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_logging_get_logger_leveln(
+pub unsafe extern "C-unwind" fn rcutils_logging_get_logger_leveln(
     name: *const c_char,
     name_length: usize,
 ) -> c_int {
@@ -766,23 +930,22 @@ pub unsafe extern "C" fn rcutils_logging_get_logger_leveln(
     }
     let name = core::slice::from_raw_parts(name.cast(), libc::strnlen(name, name_length));
     let hash = name.iter().fold(DJB2_INIT, |hash, &byte| djb2_step(hash, byte));
-    let state = read_state();
-    if !state.levels_valid {
-        return RCUTILS_LOG_SEVERITY_UNSET;
-    }
-    state.levels.get(hash, name).unwrap_or(RCUTILS_LOG_SEVERITY_UNSET)
+    let reading = Reading::start();
+    reading.levels().and_then(|levels| levels.get(hash, name)).unwrap_or(RCUTILS_LOG_SEVERITY_UNSET)
 }
 
 /// 自分に設定が無ければ、'.' で区切った祖先、既定値の順に探す。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_logging_get_logger_effective_level(name: *const c_char) -> c_int {
+pub unsafe extern "C-unwind" fn rcutils_logging_get_logger_effective_level(
+    name: *const c_char,
+) -> c_int {
     autoinit();
     if name.is_null() {
         return -1;
     }
     let level = {
-        let state = read_state();
-        state.levels_valid.then(|| state.levels.effective(bytes(name)))
+        let reading = Reading::start();
+        reading.levels().map(|levels| levels.effective(bytes(name)))
     };
     match level {
         Some(level) => level.unwrap_or_else(|| DEFAULT_LOGGER_LEVEL.load(Ordering::Relaxed)),
@@ -797,7 +960,7 @@ pub unsafe extern "C" fn rcutils_logging_get_logger_effective_level(name: *const
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_logging_set_logger_level(
+pub unsafe extern "C-unwind" fn rcutils_logging_set_logger_level(
     name: *const c_char,
     level: c_int,
 ) -> rcutils_ret_t {
@@ -806,7 +969,7 @@ pub unsafe extern "C" fn rcutils_logging_set_logger_level(
         set_error!(c"Invalid logger name");
         return RCUTILS_RET_INVALID_ARGUMENT;
     }
-    if !read_state().levels_valid {
+    if Reading::start().levels().is_none() {
         set_error!(c"Logger severity level map is invalid");
         return RCUTILS_RET_LOGGING_SEVERITY_MAP_INVALID;
     }
@@ -826,51 +989,71 @@ unsafe fn store_level(name: *const c_char, level: c_int) -> rcutils_ret_t {
     let key = bytes(name);
     let hash = key.iter().fold(DJB2_INIT, |hash, &byte| djb2_step(hash, byte));
     let mut copy: *mut c_char = null_mut();
-    let mut spare: (*mut Entry, usize) = (null_mut(), 0);
-    let mut allocator;
+    let mut spare: Option<Levels> = None;
+    let mut retired = null_mut();
+    let mut allocator = rcutils_allocator_t::ZERO;
+    let mut generation = None;
     let ret = loop {
-        let mut state = write_state();
-        allocator = state.allocator;
-        let existing = state.levels.position(hash, key).filter(|&at| {
-            state.levels.entries().get(at).is_some_and(|entry| !entry.name.is_null())
-        });
-        if !state.levels_valid {
+        let mut writer = lock_writer();
+        if generation != Some(writer.generation) {
+            generation = Some(writer.generation);
+            let previous = core::mem::replace(&mut allocator, writer.allocator);
+            if !copy.is_null() || spare.is_some() {
+                // 確保している間に終了と初期化が走った。前のアロケータで取ったものは使えない。
+                drop(writer);
+                previous.free(core::mem::replace(&mut copy, null_mut()).cast());
+                if let Some(stale) = spare.take() {
+                    stale.release(&previous);
+                }
+                continue;
+            }
+        }
+        let Some(levels) = writer.levels() else {
             break RCUTILS_RET_LOGGING_SEVERITY_MAP_INVALID;
-        } else if let Some(at) = existing {
-            (*state.levels.entries.add(at)).level = level;
+        };
+        if let Some(entry) = levels.find(hash, key).filter(|entry| entry.name().is_some()) {
+            entry.level.store(level, Ordering::Relaxed);
         } else if copy.is_null() {
-            drop(state);
+            drop(writer);
             copy = rcutils_strdup(name, allocator);
             if copy.is_null() {
                 break RCUTILS_RET_ERROR;
             }
             continue;
+        } else if !levels.is_full() {
+            levels.insert(core::mem::replace(&mut copy, null_mut()), key.len(), hash, level);
         } else {
-            if state.levels.is_full() {
-                let wanted = state.levels.capacity * 2;
-                if spare.1 != wanted {
-                    drop(state);
-                    allocator.free(spare.0.cast());
-                    spare = (Levels::allocate(&allocator, wanted), wanted);
-                    if spare.0.is_null() {
-                        break RCUTILS_RET_ERROR;
-                    }
-                    continue;
+            let wanted = levels.header().capacity * 2;
+            let Some(larger) = spare.take_if(|spare| spare.header().capacity == wanted) else {
+                drop(writer);
+                if let Some(unsuitable) = spare.take() {
+                    unsuitable.release(&allocator);
                 }
-                spare = (state.levels.rehash_into(spare.0, spare.1), 0);
-            }
-            state.levels.insert(Entry { name: copy, len: key.len(), hash, level });
-            copy = null_mut();
+                spare = Levels::allocate(&allocator, wanted);
+                if spare.is_none() {
+                    break RCUTILS_RET_ERROR;
+                }
+                continue;
+            };
+            larger.copy_from(levels);
+            larger.insert(core::mem::replace(&mut copy, null_mut()), key.len(), hash, level);
+            writer.replace_levels(levels, larger);
         }
         if key.is_empty() {
             // 空の名前はルート。既定値も一緒に変える。
             DEFAULT_LOGGER_LEVEL.store(level, Ordering::Relaxed);
         }
-        GATE.refresh(&state);
+        GATE.refresh(&writer);
+        retired = writer.take_retired();
         break RCUTILS_RET_OK;
     };
-    allocator.free(copy.cast());
-    allocator.free(spare.0.cast());
+    release_retired(retired, &allocator);
+    if !copy.is_null() {
+        allocator.free(copy.cast());
+    }
+    if let Some(unused) = spare {
+        unused.release(&allocator);
+    }
     if ret != RCUTILS_RET_OK {
         set_error_fmt!(
             c"Error setting severity level for logger named '%s': failed to store the level",
@@ -881,7 +1064,7 @@ unsafe fn store_level(name: *const c_char, level: c_int) -> rcutils_ret_t {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_logging_logger_is_enabled_for(
+pub unsafe extern "C-unwind" fn rcutils_logging_logger_is_enabled_for(
     name: *const c_char,
     severity: c_int,
 ) -> bool {
@@ -930,7 +1113,7 @@ unsafe fn log(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_log(
+pub unsafe extern "C-unwind" fn rcutils_log(
     location: *const rcutils_log_location_t,
     severity: c_int,
     name: *const c_char,
@@ -944,7 +1127,7 @@ pub unsafe extern "C" fn rcutils_log(
 
 /// レベルの判定をせずに出力する。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_log_internal(
+pub unsafe extern "C-unwind" fn rcutils_log_internal(
     location: *const rcutils_log_location_t,
     severity: c_int,
     name: *const c_char,
@@ -1029,7 +1212,7 @@ impl Record<'_> {
 
 /// `logging_output` の末尾に、設定された書式で1件分を追記する。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_logging_format_message(
+pub unsafe extern "C-unwind" fn rcutils_logging_format_message(
     location: *const rcutils_log_location_t,
     severity: c_int,
     name: *const c_char,
@@ -1037,12 +1220,12 @@ pub unsafe extern "C" fn rcutils_logging_format_message(
     msg: *const c_char,
     logging_output: *mut rcutils_char_array_t,
 ) -> rcutils_ret_t {
-    let Some(format) = read_state().format.clone() else {
+    let Some(config) = Reading::start().config() else {
         return RCUTILS_RET_OK;
     };
     let message = if msg.is_null() { &[][..] } else { bytes(msg) };
     Record { location: location.as_ref(), severity, name, timestamp, message }
-        .write(&format, logging_output)
+        .write(&config.format, logging_output)
 }
 
 const INLINE_BUFFER: usize = 1024;
@@ -1063,7 +1246,7 @@ fn stack_backed(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_logging_console_output_handler(
+pub unsafe extern "C-unwind" fn rcutils_logging_console_output_handler(
     location: *const rcutils_log_location_t,
     severity: c_int,
     name: *const c_char,
@@ -1087,15 +1270,12 @@ pub unsafe extern "C" fn rcutils_logging_console_output_handler(
             return;
         }
     };
-    let (allocator, stream, colorize, layout) = {
-        let state = read_state();
-        let Some(layout) = state.format.clone() else {
-            // 別スレッドがちょうど終了処理をした。
-            return;
-        };
-        (state.allocator, state.stream, state.colorize, layout)
+    let Some(config) = Reading::start().config() else {
+        // 別スレッドがちょうど終了処理をした。
+        return;
     };
-    let colorized = match colorize {
+    let (allocator, stream) = (config.allocator, config.stream);
+    let colorized = match config.colorize {
         Colorize::Always => true,
         Colorize::Never => false,
         Colorize::IfTerminal => libc::isatty(libc::fileno(stream)) != 0,
@@ -1118,7 +1298,10 @@ pub unsafe extern "C" fn rcutils_logging_console_output_handler(
         let text = bytes(message.buffer);
         let record =
             Record { location: location.as_ref(), severity, name, timestamp, message: text };
-        check_step(record.write(&layout, &raw mut output), c"rcutils_logging_format_message")?;
+        check_step(
+            record.write(&config.format, &raw mut output),
+            c"rcutils_logging_format_message",
+        )?;
         let end: &[u8] = if colorized { b"\x1b[0m\n" } else { b"\n" };
         check_step(append(&raw mut output, end), c"rcutils_char_array_strncat")
     };

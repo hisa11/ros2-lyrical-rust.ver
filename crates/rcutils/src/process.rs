@@ -6,12 +6,12 @@ use ros2_abi::{check_allocator, check_arg, set_error, set_error_fmt, write_stder
 
 use crate::util::bytes;
 
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     static program_invocation_name: *const c_char;
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcutils_get_pid() -> c_int {
+pub extern "C-unwind" fn rcutils_get_pid() -> c_int {
     // SAFETY: 引数も失敗もない。
     unsafe { libc::getpid() }
 }
@@ -26,7 +26,7 @@ fn basename(path: &[u8]) -> &[u8] {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_get_executable_name(
+pub unsafe extern "C-unwind" fn rcutils_get_executable_name(
     allocator: rcutils_allocator_t,
 ) -> *mut c_char {
     check_allocator!(&allocator, c"invalid allocator", null_mut());
@@ -43,7 +43,7 @@ pub unsafe extern "C" fn rcutils_get_executable_name(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_start_process(
+pub unsafe extern "C-unwind" fn rcutils_start_process(
     args: *const rcutils_string_array_t,
     allocator: *mut rcutils_allocator_t,
 ) -> *mut rcutils_process_t {
@@ -104,7 +104,7 @@ unsafe fn exec_failed(error: c_int) -> ! {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_process_close(process: *mut rcutils_process_t) {
+pub unsafe extern "C-unwind" fn rcutils_process_close(process: *mut rcutils_process_t) {
     if process.is_null() {
         return;
     }
@@ -115,7 +115,7 @@ pub unsafe extern "C" fn rcutils_process_close(process: *mut rcutils_process_t) 
 
 /// シグナルで終わった・止まった場合の終了コードは、その番号の符号を反転したもの。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_process_wait(
+pub unsafe extern "C-unwind" fn rcutils_process_wait(
     process: *const rcutils_process_t,
     exit_code: *mut c_int,
 ) -> rcutils_ret_t {

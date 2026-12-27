@@ -4,12 +4,12 @@ use ros2_abi::rcutils::*;
 use ros2_abi::{check_allocator, check_arg, set_error};
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcutils_get_zero_initialized_uint8_array() -> rcutils_uint8_array_t {
+pub extern "C-unwind" fn rcutils_get_zero_initialized_uint8_array() -> rcutils_uint8_array_t {
     rcutils_uint8_array_t::ZERO
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_uint8_array_init(
+pub unsafe extern "C-unwind" fn rcutils_uint8_array_init(
     uint8_array: *mut rcutils_uint8_array_t,
     buffer_capacity: usize,
     allocator: *const rcutils_allocator_t,
@@ -37,7 +37,7 @@ pub unsafe extern "C" fn rcutils_uint8_array_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_uint8_array_fini(
+pub unsafe extern "C-unwind" fn rcutils_uint8_array_fini(
     uint8_array: *mut rcutils_uint8_array_t,
 ) -> rcutils_ret_t {
     check_arg!(uint8_array, RCUTILS_RET_INVALID_ARGUMENT);
@@ -51,7 +51,7 @@ pub unsafe extern "C" fn rcutils_uint8_array_fini(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_uint8_array_resize(
+pub unsafe extern "C-unwind" fn rcutils_uint8_array_resize(
     uint8_array: *mut rcutils_uint8_array_t,
     new_size: usize,
 ) -> rcutils_ret_t {

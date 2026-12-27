@@ -16,7 +16,7 @@ type Sources = rosidl_runtime_c__type_description__TypeSource__Sequence;
 unsafe fn copy_individual(
     input: *const Individual,
     out: *mut Individual,
-    init_fields: unsafe extern "C" fn(*mut Fields, usize) -> bool,
+    init_fields: unsafe extern "C-unwind" fn(*mut Fields, usize) -> bool,
 ) -> bool {
     let count = (*input).fields.size;
     if !rosidl_runtime_c__String__copy(&raw const (*input).type_name, &raw mut (*out).type_name)
@@ -54,11 +54,11 @@ unsafe fn copy_unless_empty(
 unsafe fn copy_description(
     input: *const Description,
     out: *mut Description,
-    init_referenced: unsafe extern "C" fn(
+    init_referenced: unsafe extern "C-unwind" fn(
         *mut rosidl_runtime_c__type_description__IndividualTypeDescription__Sequence,
         usize,
     ) -> bool,
-    init_fields: unsafe extern "C" fn(*mut Fields, usize) -> bool,
+    init_fields: unsafe extern "C-unwind" fn(*mut Fields, usize) -> bool,
 ) -> bool {
     let count = (*input).referenced_type_descriptions.size;
     init_referenced(&raw mut (*out).referenced_type_descriptions, count)
@@ -94,7 +94,7 @@ unsafe fn copy_sources(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_convert_type_description_runtime_to_msg(
+pub unsafe extern "C-unwind" fn rcl_convert_type_description_runtime_to_msg(
     runtime_description: *const Description,
 ) -> *mut type_description_interfaces__msg__TypeDescription {
     check_arg!(runtime_description, null_mut());
@@ -113,7 +113,7 @@ pub unsafe extern "C" fn rcl_convert_type_description_runtime_to_msg(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_convert_type_description_msg_to_runtime(
+pub unsafe extern "C-unwind" fn rcl_convert_type_description_msg_to_runtime(
     description_msg: *const type_description_interfaces__msg__TypeDescription,
 ) -> *mut Description {
     check_arg!(description_msg, null_mut());
@@ -132,7 +132,7 @@ pub unsafe extern "C" fn rcl_convert_type_description_msg_to_runtime(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_convert_type_source_sequence_runtime_to_msg(
+pub unsafe extern "C-unwind" fn rcl_convert_type_source_sequence_runtime_to_msg(
     runtime_type_sources: *const Sources,
 ) -> *mut type_description_interfaces__msg__TypeSource__Sequence {
     check_arg!(runtime_type_sources, null_mut());
@@ -148,7 +148,7 @@ pub unsafe extern "C" fn rcl_convert_type_source_sequence_runtime_to_msg(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_convert_type_source_sequence_msg_to_runtime(
+pub unsafe extern "C-unwind" fn rcl_convert_type_source_sequence_msg_to_runtime(
     type_sources_msg: *const type_description_interfaces__msg__TypeSource__Sequence,
 ) -> *mut Sources {
     check_arg!(type_sources_msg, null_mut());

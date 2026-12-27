@@ -90,7 +90,7 @@ unsafe fn decode(input: &[[u8; 4]], output: &mut [u8]) -> bool {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_decode_base64(
+pub unsafe extern "C-unwind" fn rcutils_decode_base64(
     base64_str: *const c_char,
     byte_array: *mut rcutils_uint8_array_t,
     allocator: *const rcutils_allocator_t,
@@ -147,7 +147,7 @@ pub unsafe extern "C" fn rcutils_decode_base64(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_encode_base64(
+pub unsafe extern "C-unwind" fn rcutils_encode_base64(
     byte_array: *const rcutils_uint8_array_t,
     base64_str: *mut *mut c_char,
     allocator: *const rcutils_allocator_t,

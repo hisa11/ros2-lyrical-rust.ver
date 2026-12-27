@@ -7,12 +7,12 @@ use ros2_abi::{check_allocator, check_arg, check_null_msg, set_error};
 use crate::util::vsnprintf;
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcutils_get_zero_initialized_char_array() -> rcutils_char_array_t {
+pub extern "C-unwind" fn rcutils_get_zero_initialized_char_array() -> rcutils_char_array_t {
     rcutils_char_array_t::ZERO
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_char_array_init(
+pub unsafe extern "C-unwind" fn rcutils_char_array_init(
     char_array: *mut rcutils_char_array_t,
     buffer_capacity: usize,
     allocator: *const rcutils_allocator_t,
@@ -37,7 +37,7 @@ pub unsafe extern "C" fn rcutils_char_array_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_char_array_fini(
+pub unsafe extern "C-unwind" fn rcutils_char_array_fini(
     char_array: *mut rcutils_char_array_t,
 ) -> rcutils_ret_t {
     check_arg!(char_array, RCUTILS_RET_ERROR);
@@ -53,7 +53,7 @@ pub unsafe extern "C" fn rcutils_char_array_fini(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_char_array_resize(
+pub unsafe extern "C-unwind" fn rcutils_char_array_resize(
     char_array: *mut rcutils_char_array_t,
     new_size: usize,
 ) -> rcutils_ret_t {
@@ -97,7 +97,7 @@ pub unsafe extern "C" fn rcutils_char_array_resize(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_char_array_expand_as_needed(
+pub unsafe extern "C-unwind" fn rcutils_char_array_expand_as_needed(
     char_array: *mut rcutils_char_array_t,
     new_size: usize,
 ) -> rcutils_ret_t {
@@ -110,7 +110,7 @@ pub unsafe extern "C" fn rcutils_char_array_expand_as_needed(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_char_array_vsprintf(
+pub unsafe extern "C-unwind" fn rcutils_char_array_vsprintf(
     char_array: *mut rcutils_char_array_t,
     format: *const c_char,
     args: VaList<'_>,
@@ -142,7 +142,7 @@ pub unsafe extern "C" fn rcutils_char_array_vsprintf(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_char_array_memcpy(
+pub unsafe extern "C-unwind" fn rcutils_char_array_memcpy(
     char_array: *mut rcutils_char_array_t,
     src: *const c_char,
     n: usize,
@@ -159,7 +159,7 @@ pub unsafe extern "C" fn rcutils_char_array_memcpy(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_char_array_strcpy(
+pub unsafe extern "C-unwind" fn rcutils_char_array_strcpy(
     char_array: *mut rcutils_char_array_t,
     src: *const c_char,
 ) -> rcutils_ret_t {
@@ -167,7 +167,7 @@ pub unsafe extern "C" fn rcutils_char_array_strcpy(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_char_array_strncat(
+pub unsafe extern "C-unwind" fn rcutils_char_array_strncat(
     char_array: *mut rcutils_char_array_t,
     src: *const c_char,
     n: usize,
@@ -187,7 +187,7 @@ pub unsafe extern "C" fn rcutils_char_array_strncat(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_char_array_strcat(
+pub unsafe extern "C-unwind" fn rcutils_char_array_strcat(
     char_array: *mut rcutils_char_array_t,
     src: *const c_char,
 ) -> rcutils_ret_t {

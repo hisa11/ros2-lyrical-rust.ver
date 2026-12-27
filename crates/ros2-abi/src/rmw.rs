@@ -508,7 +508,7 @@ pub struct rmw_event_t {
 }
 
 pub type rmw_event_callback_t =
-    Option<unsafe extern "C" fn(user_data: *const c_void, number_of_events: usize)>;
+    Option<unsafe extern "C-unwind" fn(user_data: *const c_void, number_of_events: usize)>;
 
 // ---- rmw/events_statuses/*.h ----
 
@@ -773,7 +773,7 @@ impl Default for rmw_subscription_options_t {
 }
 
 // librmw.so
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     // rmw/allocators.h
     pub fn rmw_allocate(size: usize) -> *mut c_void;
     pub fn rmw_free(pointer: *mut c_void);
@@ -1120,7 +1120,7 @@ unsafe extern "C" {
 }
 
 // librmw_implementation.so（実体は RMW_IMPLEMENTATION で選ばれたRMW）
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     // rmw/init.h, rmw/init_options.h
     pub fn rmw_init_options_init(
         init_options: *mut rmw_init_options_t,

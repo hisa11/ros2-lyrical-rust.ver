@@ -21,7 +21,7 @@ unsafe fn dup(allocator: &rcutils_allocator_t, token: &[u8]) -> *mut c_char {
 
 /// `delimiter` で区切る。空の要素は結果に含めない。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_split(
+pub unsafe extern "C-unwind" fn rcutils_split(
     str: *const c_char,
     delimiter: c_char,
     allocator: rcutils_allocator_t,
@@ -64,7 +64,7 @@ pub unsafe extern "C" fn rcutils_split(
 
 /// 最後の `delimiter` で2つに分ける。区切りが無ければ1要素。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_split_last(
+pub unsafe extern "C-unwind" fn rcutils_split_last(
     str: *const c_char,
     delimiter: c_char,
     allocator: rcutils_allocator_t,

@@ -4,7 +4,7 @@ use core::ptr::null;
 use ros2_abi::{can_return_with, check_null_msg, set_error_fmt};
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_set_env(
+pub unsafe extern "C-unwind" fn rcutils_set_env(
     env_name: *const c_char,
     env_value: *const c_char,
 ) -> bool {
@@ -13,7 +13,7 @@ pub unsafe extern "C" fn rcutils_set_env(
 
 /// `env_value` がnullなら変数を消す。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_set_env_overwrite(
+pub unsafe extern "C-unwind" fn rcutils_set_env_overwrite(
     env_name: *const c_char,
     env_value: *const c_char,
     overwrite: bool,
@@ -37,7 +37,7 @@ pub unsafe extern "C" fn rcutils_set_env_overwrite(
 
 /// 成功時はnull、失敗時はエラー文を返す。未設定の変数は空文字列になる。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_get_env(
+pub unsafe extern "C-unwind" fn rcutils_get_env(
     env_name: *const c_char,
     env_value: *mut *const c_char,
 ) -> *const c_char {
@@ -54,7 +54,7 @@ pub unsafe extern "C" fn rcutils_get_env(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_get_home_dir() -> *const c_char {
+pub unsafe extern "C-unwind" fn rcutils_get_home_dir() -> *const c_char {
     let mut home = null();
     if rcutils_get_env(c"HOME".as_ptr(), &raw mut home).is_null() && *home != 0 {
         return home;

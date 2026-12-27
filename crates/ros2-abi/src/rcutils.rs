@@ -40,12 +40,15 @@ pub const RCUTILS_LOG_SEVERITY_FATAL: c_int = 50;
 pub type rcutils_time_point_value_t = i64;
 pub type rcutils_duration_value_t = i64;
 
-pub type AllocateFn = unsafe extern "C" fn(size: usize, state: *mut c_void) -> *mut c_void;
-pub type DeallocateFn = unsafe extern "C" fn(pointer: *mut c_void, state: *mut c_void);
-pub type ReallocateFn =
-    unsafe extern "C" fn(pointer: *mut c_void, size: usize, state: *mut c_void) -> *mut c_void;
+pub type AllocateFn = unsafe extern "C-unwind" fn(size: usize, state: *mut c_void) -> *mut c_void;
+pub type DeallocateFn = unsafe extern "C-unwind" fn(pointer: *mut c_void, state: *mut c_void);
+pub type ReallocateFn = unsafe extern "C-unwind" fn(
+    pointer: *mut c_void,
+    size: usize,
+    state: *mut c_void,
+) -> *mut c_void;
 pub type ZeroAllocateFn =
-    unsafe extern "C" fn(count: usize, size: usize, state: *mut c_void) -> *mut c_void;
+    unsafe extern "C-unwind" fn(count: usize, size: usize, state: *mut c_void) -> *mut c_void;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -202,9 +205,10 @@ pub struct rcutils_string_map_t {
     pub r#impl: *mut c_void,
 }
 
-pub type rcutils_hash_map_key_hasher_t = Option<unsafe extern "C" fn(key: *const c_void) -> usize>;
+pub type rcutils_hash_map_key_hasher_t =
+    Option<unsafe extern "C-unwind" fn(key: *const c_void) -> usize>;
 pub type rcutils_hash_map_key_cmp_t =
-    Option<unsafe extern "C" fn(val1: *const c_void, val2: *const c_void) -> c_int>;
+    Option<unsafe extern "C-unwind" fn(val1: *const c_void, val2: *const c_void) -> c_int>;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -221,7 +225,7 @@ pub struct StaticLogLocation(pub rcutils_log_location_t);
 unsafe impl Sync for StaticLogLocation {}
 
 pub type rcutils_logging_output_handler_t = Option<
-    unsafe extern "C" fn(
+    unsafe extern "C-unwind" fn(
         location: *const rcutils_log_location_t,
         severity: c_int,
         name: *const c_char,
@@ -273,7 +277,7 @@ pub struct rcutils_sha256_ctx_t {
 
 pub const RCUTILS_SHA256_BLOCK_SIZE: usize = 32;
 
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     static stderr: *mut libc::FILE;
 }
 
@@ -283,7 +287,7 @@ pub unsafe fn write_stderr_ptr(msg: *const c_char) {
     libc::fwrite(msg.cast(), 1, libc::strnlen(msg, 4096), stderr);
 }
 
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     pub fn rcutils_get_default_allocator() -> rcutils_allocator_t;
     pub fn rcutils_get_zero_initialized_allocator() -> rcutils_allocator_t;
 
@@ -387,7 +391,7 @@ unsafe extern "C" {
 }
 
 // 文字列・パス・ログレベル（librcl が使う）
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     pub fn rcutils_repl_str(
         str: *const c_char,
         from: *const c_char,
@@ -413,7 +417,7 @@ unsafe extern "C" {
 }
 
 // ハッシュ表・可変長文字列・SHA-256・ログの設定（librcl が使う）
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     pub static g_rcutils_logging_initialized: core::sync::atomic::AtomicBool;
 
     pub fn rcutils_split(

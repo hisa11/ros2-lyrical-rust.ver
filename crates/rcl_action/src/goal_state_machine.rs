@@ -2,7 +2,7 @@
 use ros2_abi::rcl_action::*;
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_action_transition_goal_state(
+pub extern "C-unwind" fn rcl_action_transition_goal_state(
     state: rcl_action_goal_state_t,
     event: rcl_action_goal_event_t,
 ) -> rcl_action_goal_state_t {

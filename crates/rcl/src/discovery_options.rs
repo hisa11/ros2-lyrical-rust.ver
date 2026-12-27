@@ -11,7 +11,7 @@ const STATIC_PEERS: &CStr = c"ROS_STATIC_PEERS";
 const DISCOVERY_RANGE: &CStr = c"ROS_AUTOMATIC_DISCOVERY_RANGE";
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_get_automatic_discovery_range(
+pub unsafe extern "C-unwind" fn rcl_get_automatic_discovery_range(
     discovery_options: *mut rmw_discovery_options_t,
 ) -> rcl_ret_t {
     can_set_msg_and_return_with!(RCL_RET_INVALID_ARGUMENT);
@@ -45,7 +45,7 @@ pub unsafe extern "C" fn rcl_get_automatic_discovery_range(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_automatic_discovery_range_to_string(
+pub extern "C-unwind" fn rcl_automatic_discovery_range_to_string(
     automatic_discovery_range: rmw_automatic_discovery_range_t,
 ) -> *const c_char {
     let name = match automatic_discovery_range {
@@ -63,7 +63,7 @@ pub extern "C" fn rcl_automatic_discovery_range_to_string(
 
 /// `ROS_STATIC_PEERS` を `;` で分けて入れる。長すぎる名前は警告して飛ばすが、空の項目として数には残る。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_get_discovery_static_peers(
+pub unsafe extern "C-unwind" fn rcl_get_discovery_static_peers(
     discovery_options: *mut rmw_discovery_options_t,
     allocator: *mut rcutils_allocator_t,
 ) -> rcl_ret_t {

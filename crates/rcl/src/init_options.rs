@@ -9,7 +9,7 @@ use ros2_abi::{
 };
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_get_zero_initialized_init_options() -> rcl_init_options_t {
+pub extern "C-unwind" fn rcl_get_zero_initialized_init_options() -> rcl_init_options_t {
     rcl_init_options_t { r#impl: null_mut() }
 }
 
@@ -33,7 +33,7 @@ unsafe fn allocate_impl(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_init_options_init(
+pub unsafe extern "C-unwind" fn rcl_init_options_init(
     init_options: *mut rcl_init_options_t,
     allocator: rcl_allocator_t,
 ) -> rcl_ret_t {
@@ -68,7 +68,7 @@ pub unsafe extern "C" fn rcl_init_options_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_init_options_copy(
+pub unsafe extern "C-unwind" fn rcl_init_options_copy(
     src: *const rcl_init_options_t,
     dst: *mut rcl_init_options_t,
 ) -> rcl_ret_t {
@@ -114,7 +114,9 @@ pub unsafe extern "C" fn rcl_init_options_copy(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_init_options_fini(init_options: *mut rcl_init_options_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_init_options_fini(
+    init_options: *mut rcl_init_options_t,
+) -> rcl_ret_t {
     check_arg!(init_options, RCL_RET_INVALID_ARGUMENT);
     check_null_msg!(
         (*init_options).r#impl,
@@ -135,7 +137,7 @@ pub unsafe extern "C" fn rcl_init_options_fini(init_options: *mut rcl_init_optio
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_init_options_get_domain_id(
+pub unsafe extern "C-unwind" fn rcl_init_options_get_domain_id(
     init_options: *const rcl_init_options_t,
     domain_id: *mut usize,
 ) -> rcl_ret_t {
@@ -151,7 +153,7 @@ pub unsafe extern "C" fn rcl_init_options_get_domain_id(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_init_options_set_domain_id(
+pub unsafe extern "C-unwind" fn rcl_init_options_set_domain_id(
     init_options: *mut rcl_init_options_t,
     domain_id: usize,
 ) -> rcl_ret_t {
@@ -166,7 +168,7 @@ pub unsafe extern "C" fn rcl_init_options_set_domain_id(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_init_options_get_rmw_init_options(
+pub unsafe extern "C-unwind" fn rcl_init_options_get_rmw_init_options(
     init_options: *mut rcl_init_options_t,
 ) -> *mut rmw_init_options_t {
     check_arg!(init_options, null_mut());
@@ -175,7 +177,7 @@ pub unsafe extern "C" fn rcl_init_options_get_rmw_init_options(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_init_options_get_allocator(
+pub unsafe extern "C-unwind" fn rcl_init_options_get_allocator(
     init_options: *const rcl_init_options_t,
 ) -> *const rcl_allocator_t {
     check_arg!(init_options, null());

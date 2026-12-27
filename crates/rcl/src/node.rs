@@ -56,12 +56,12 @@ unsafe fn create_logger_name(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_get_zero_initialized_node() -> rcl_node_t {
+pub extern "C-unwind" fn rcl_get_zero_initialized_node() -> rcl_node_t {
     rcl_node_t { context: null_mut(), r#impl: null_mut() }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_node_init(
+pub unsafe extern "C-unwind" fn rcl_node_init(
     node: *mut rcl_node_t,
     name: *const c_char,
     namespace_: *const c_char,
@@ -287,7 +287,7 @@ unsafe fn discard(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_node_fini(node: *mut rcl_node_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_node_fini(node: *mut rcl_node_t) -> rcl_ret_t {
     debug!(rcl_node_fini, c"Finalizing node");
     check_arg!(node, RCL_RET_NODE_INVALID);
     let implementation = (*node).r#impl;
@@ -325,7 +325,7 @@ pub unsafe extern "C" fn rcl_node_fini(node: *mut rcl_node_t) -> rcl_ret_t {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_node_is_valid_except_context(node: *const rcl_node_t) -> bool {
+pub unsafe extern "C-unwind" fn rcl_node_is_valid_except_context(node: *const rcl_node_t) -> bool {
     check_null_msg!(node, c"rcl node pointer is invalid", false);
     check_null_msg!((*node).r#impl, c"rcl node implementation is invalid", false);
     check_null_msg!((*(*node).r#impl).rmw_node_handle, c"rcl node's rmw handle is invalid", false);
@@ -333,7 +333,7 @@ pub unsafe extern "C" fn rcl_node_is_valid_except_context(node: *const rcl_node_
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_node_is_valid(node: *const rcl_node_t) -> bool {
+pub unsafe extern "C-unwind" fn rcl_node_is_valid(node: *const rcl_node_t) -> bool {
     if !rcl_node_is_valid_except_context(node) {
         return false;
     }
@@ -350,32 +350,32 @@ unsafe fn valid_impl(node: *const rcl_node_t) -> Option<*mut rcl_node_impl_t> {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_node_get_name(node: *const rcl_node_t) -> *const c_char {
+pub unsafe extern "C-unwind" fn rcl_node_get_name(node: *const rcl_node_t) -> *const c_char {
     valid_impl(node).map_or(null(), |implementation| (*(*implementation).rmw_node_handle).name)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_node_get_namespace(node: *const rcl_node_t) -> *const c_char {
+pub unsafe extern "C-unwind" fn rcl_node_get_namespace(node: *const rcl_node_t) -> *const c_char {
     valid_impl(node)
         .map_or(null(), |implementation| (*(*implementation).rmw_node_handle).namespace_)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_node_get_fully_qualified_name(
+pub unsafe extern "C-unwind" fn rcl_node_get_fully_qualified_name(
     node: *const rcl_node_t,
 ) -> *const c_char {
     valid_impl(node).map_or(null(), |implementation| (*implementation).fq_name)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_node_get_options(
+pub unsafe extern "C-unwind" fn rcl_node_get_options(
     node: *const rcl_node_t,
 ) -> *const rcl_node_options_t {
     valid_impl(node).map_or(null(), |implementation| &raw const (*implementation).options)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_node_get_domain_id(
+pub unsafe extern "C-unwind" fn rcl_node_get_domain_id(
     node: *const rcl_node_t,
     domain_id: *mut usize,
 ) -> rcl_ret_t {
@@ -387,12 +387,14 @@ pub unsafe extern "C" fn rcl_node_get_domain_id(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_node_get_rmw_handle(node: *const rcl_node_t) -> *mut rmw_node_t {
+pub unsafe extern "C-unwind" fn rcl_node_get_rmw_handle(
+    node: *const rcl_node_t,
+) -> *mut rmw_node_t {
     valid_impl(node).map_or(null_mut(), |implementation| (*implementation).rmw_node_handle)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_node_get_rcl_instance_id(node: *const rcl_node_t) -> u64 {
+pub unsafe extern "C-unwind" fn rcl_node_get_rcl_instance_id(node: *const rcl_node_t) -> u64 {
     if !rcl_node_is_valid_except_context(node) {
         return 0;
     }
@@ -400,7 +402,7 @@ pub unsafe extern "C" fn rcl_node_get_rcl_instance_id(node: *const rcl_node_t) -
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_node_get_graph_guard_condition(
+pub unsafe extern "C-unwind" fn rcl_node_get_graph_guard_condition(
     node: *const rcl_node_t,
 ) -> *const rcl_guard_condition_t {
     valid_impl(node)
@@ -408,12 +410,12 @@ pub unsafe extern "C" fn rcl_node_get_graph_guard_condition(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_node_get_logger_name(node: *const rcl_node_t) -> *const c_char {
+pub unsafe extern "C-unwind" fn rcl_node_get_logger_name(node: *const rcl_node_t) -> *const c_char {
     valid_impl(node).map_or(null(), |implementation| (*implementation).logger_name)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_get_disable_loaned_message(
+pub unsafe extern "C-unwind" fn rcl_get_disable_loaned_message(
     disable_loaned_message: *mut bool,
 ) -> rcl_ret_t {
     check_arg!(disable_loaned_message, RCL_RET_INVALID_ARGUMENT);
@@ -431,7 +433,7 @@ pub unsafe extern "C" fn rcl_get_disable_loaned_message(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_node_type_description_service_handle_request(
+pub unsafe extern "C-unwind" fn rcl_node_type_description_service_handle_request(
     node: *mut rcl_node_t,
     request_header: *const rmw_request_id_t,
     request: *const type_description_interfaces__srv__GetTypeDescription_Request,
@@ -502,7 +504,7 @@ unsafe fn fill_response(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_node_type_description_service_init(
+pub unsafe extern "C-unwind" fn rcl_node_type_description_service_init(
     service: *mut rcl_service_t,
     node: *const rcl_node_t,
 ) -> rcl_ret_t {

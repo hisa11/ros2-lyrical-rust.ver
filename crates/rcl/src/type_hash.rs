@@ -35,9 +35,9 @@ const YAML_FLOW_SEQUENCE_STYLE: c_uint = 2;
 const YAML_FLOW_MAPPING_STYLE: c_uint = 2;
 
 type WriteHandler =
-    unsafe extern "C" fn(data: *mut c_void, buffer: *mut c_uchar, size: usize) -> c_int;
+    unsafe extern "C-unwind" fn(data: *mut c_void, buffer: *mut c_uchar, size: usize) -> c_int;
 
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     fn yaml_emitter_initialize(emitter: *mut yaml_emitter_t) -> c_int;
     fn yaml_emitter_delete(emitter: *mut yaml_emitter_t);
     fn yaml_emitter_set_width(emitter: *mut yaml_emitter_t, width: c_int);
@@ -213,13 +213,17 @@ impl Emitter {
     }
 }
 
-unsafe extern "C" fn append(output: *mut c_void, buffer: *mut c_uchar, size: usize) -> c_int {
+unsafe extern "C-unwind" fn append(
+    output: *mut c_void,
+    buffer: *mut c_uchar,
+    size: usize,
+) -> c_int {
     let ret = rcutils_char_array_strncat(output.cast(), buffer.cast_const().cast(), size);
     (ret == RCUTILS_RET_OK).into()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_type_description_to_hashable_json(
+pub unsafe extern "C-unwind" fn rcl_type_description_to_hashable_json(
     type_description: *const type_description_interfaces__msg__TypeDescription,
     output_repr: *mut rcutils_char_array_t,
 ) -> rcl_ret_t {
@@ -249,7 +253,7 @@ pub unsafe extern "C" fn rcl_type_description_to_hashable_json(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_calculate_type_hash(
+pub unsafe extern "C-unwind" fn rcl_calculate_type_hash(
     type_description: *const type_description_interfaces__msg__TypeDescription,
     output_hash: *mut rosidl_type_hash_t,
 ) -> rcl_ret_t {

@@ -16,7 +16,7 @@ type SupportStorage = MaybeUninit<[u64; 512]>;
 
 /// `description` は複製されるので、呼び出し側が持ち続けてよい。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_dynamic_message_type_support_handle_init(
+pub unsafe extern "C-unwind" fn rcl_dynamic_message_type_support_handle_init(
     serialization_lib_name: *const c_char,
     description: *const rosidl_runtime_c__type_description__TypeDescription,
     allocator: *mut rcl_allocator_t,
@@ -71,7 +71,7 @@ pub unsafe extern "C" fn rcl_dynamic_message_type_support_handle_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_dynamic_message_type_support_handle_fini(
+pub unsafe extern "C-unwind" fn rcl_dynamic_message_type_support_handle_fini(
     ts: *mut rosidl_message_type_support_t,
 ) -> rcl_ret_t {
     check_arg!(ts, RCL_RET_INVALID_ARGUMENT);

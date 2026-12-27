@@ -89,7 +89,7 @@ pub const RCL_LOGGING_RET_INVALID_ARGUMENT: rcl_logging_ret_t = 11;
 pub const RCL_LOGGING_RET_CONFIG_FILE_DOESNT_EXIST: rcl_logging_ret_t = 21;
 pub const RCL_LOGGING_RET_CONFIG_FILE_INVALID: rcl_logging_ret_t = 22;
 
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     // rcl_logging_interface
     pub fn rcl_logging_external_initialize(
         file_name_prefix: *const c_char,
@@ -194,7 +194,7 @@ unsafe extern "C" {
     ) -> bool;
 }
 
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     pub fn rosidl_dynamic_typesupport_serialization_support_fini(
         serialization_support: *mut crate::rmw::rosidl_dynamic_typesupport_serialization_support_t,
     ) -> rcutils_ret_t;

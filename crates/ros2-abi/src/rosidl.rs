@@ -133,7 +133,7 @@ pub struct rosidl_runtime_c__type_description__TypeSource {
 pub type rosidl_runtime_c__type_description__TypeSource__Sequence =
     rosidl_message_sequence<rosidl_runtime_c__type_description__TypeSource>;
 
-type Getter<Handle, T> = Option<unsafe extern "C" fn(*const Handle) -> *const T>;
+type Getter<Handle, T> = Option<unsafe extern "C-unwind" fn(*const Handle) -> *const T>;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -149,7 +149,7 @@ pub struct rosidl_message_type_support_t {
 }
 
 pub type rosidl_message_typesupport_handle_function = Option<
-    unsafe extern "C" fn(
+    unsafe extern "C-unwind" fn(
         *const rosidl_message_type_support_t,
         *const c_char,
     ) -> *const rosidl_message_type_support_t,
@@ -185,13 +185,13 @@ pub struct rosidl_service_type_support_t {
 }
 
 pub type rosidl_service_typesupport_handle_function = Option<
-    unsafe extern "C" fn(
+    unsafe extern "C-unwind" fn(
         *const rosidl_service_type_support_t,
         *const c_char,
     ) -> *const rosidl_service_type_support_t,
 >;
 pub type rosidl_event_message_create_handle_function_function = Option<
-    unsafe extern "C" fn(
+    unsafe extern "C-unwind" fn(
         info: *const rosidl_service_introspection_info_t,
         allocator: *mut rcutils_allocator_t,
         request_message: *const c_void,
@@ -199,7 +199,10 @@ pub type rosidl_event_message_create_handle_function_function = Option<
     ) -> *mut c_void,
 >;
 pub type rosidl_event_message_destroy_handle_function_function = Option<
-    unsafe extern "C" fn(event_message: *mut c_void, allocator: *mut rcutils_allocator_t) -> bool,
+    unsafe extern "C-unwind" fn(
+        event_message: *mut c_void,
+        allocator: *mut rcutils_allocator_t,
+    ) -> bool,
 >;
 
 #[repr(C)]
@@ -222,10 +225,10 @@ pub struct rosidl_action_type_support_t {
 pub struct rosidl_runtime_c__Sequence__bound {
     pub typesupport_identifier: *const c_char,
     pub data: *const c_void,
-    pub func: Option<unsafe extern "C" fn(*const Self, *const c_char) -> *const Self>,
+    pub func: Option<unsafe extern "C-unwind" fn(*const Self, *const c_char) -> *const Self>,
 }
 
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     pub fn rosidl_get_zero_initialized_type_hash() -> rosidl_type_hash_t;
     pub fn rosidl_stringify_type_hash(
         type_hash: *const rosidl_type_hash_t,
@@ -285,7 +288,7 @@ macro_rules! element_functions {
         $sequence_init:ident, $sequence_fini:ident, $sequence_are_equal:ident,
         $sequence_copy:ident, $sequence_create:ident, $sequence_destroy:ident $(,)?
     }) => {
-        unsafe extern "C" {
+        unsafe extern "C-unwind" {
             pub fn $init(this: *mut $type) -> bool;
             pub fn $fini(this: *mut $type);
             pub fn $are_equal(lhs: *const $type, rhs: *const $type) -> bool;

@@ -19,12 +19,12 @@ struct LinkMap {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcutils_get_zero_initialized_shared_library() -> rcutils_shared_library_t {
+pub extern "C-unwind" fn rcutils_get_zero_initialized_shared_library() -> rcutils_shared_library_t {
     rcutils_shared_library_t::ZERO
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_load_shared_library(
+pub unsafe extern "C-unwind" fn rcutils_load_shared_library(
     lib: *mut rcutils_shared_library_t,
     library_path: *const c_char,
     allocator: rcutils_allocator_t,
@@ -67,7 +67,7 @@ pub unsafe extern "C" fn rcutils_load_shared_library(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_get_symbol(
+pub unsafe extern "C-unwind" fn rcutils_get_symbol(
     lib: *const rcutils_shared_library_t,
     symbol_name: *const c_char,
 ) -> *mut c_void {
@@ -92,7 +92,7 @@ pub unsafe extern "C" fn rcutils_get_symbol(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_has_symbol(
+pub unsafe extern "C-unwind" fn rcutils_has_symbol(
     lib: *const rcutils_shared_library_t,
     symbol_name: *const c_char,
 ) -> bool {
@@ -105,7 +105,7 @@ pub unsafe extern "C" fn rcutils_has_symbol(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_unload_shared_library(
+pub unsafe extern "C-unwind" fn rcutils_unload_shared_library(
     lib: *mut rcutils_shared_library_t,
 ) -> rcutils_ret_t {
     check_arg!(lib, RCUTILS_RET_INVALID_ARGUMENT);
@@ -130,7 +130,7 @@ pub unsafe extern "C" fn rcutils_unload_shared_library(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_get_platform_library_name(
+pub unsafe extern "C-unwind" fn rcutils_get_platform_library_name(
     library_name: *const c_char,
     library_name_platform: *mut c_char,
     buffer_size: c_uint,
@@ -153,7 +153,7 @@ pub unsafe extern "C" fn rcutils_get_platform_library_name(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_is_shared_library_loaded(
+pub unsafe extern "C-unwind" fn rcutils_is_shared_library_loaded(
     lib: *mut rcutils_shared_library_t,
 ) -> bool {
     !lib.is_null() && !(*lib).lib_pointer.is_null()

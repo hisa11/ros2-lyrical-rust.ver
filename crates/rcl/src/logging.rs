@@ -58,7 +58,7 @@ fn set_external_library(allocator: Option<LibraryAllocator>) {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_logging_configure_with_output_handler(
+pub unsafe extern "C-unwind" fn rcl_logging_configure_with_output_handler(
     global_args: *const rcl_arguments_t,
     allocator: *const rcl_allocator_t,
     output_handler: rcutils_logging_output_handler_t,
@@ -121,7 +121,7 @@ pub unsafe extern "C" fn rcl_logging_configure_with_output_handler(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_logging_configure(
+pub unsafe extern "C-unwind" fn rcl_logging_configure(
     global_args: *const rcl_arguments_t,
     allocator: *const rcl_allocator_t,
 ) -> rcl_ret_t {
@@ -134,7 +134,7 @@ pub unsafe extern "C" fn rcl_logging_configure(
 
 /// 以後のログは標準出力だけに出す。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_logging_fini() -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_logging_fini() -> rcl_ret_t {
     rcutils_logging_set_output_handler(Some(rcutils_logging_console_output_handler));
     OUTPUTS.store(STDOUT, Ordering::Release);
 
@@ -150,12 +150,12 @@ pub unsafe extern "C" fn rcl_logging_fini() -> rcl_ret_t {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_logging_rosout_enabled() -> bool {
+pub extern "C-unwind" fn rcl_logging_rosout_enabled() -> bool {
     ROSOUT_ENABLED.load(Ordering::Acquire)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_logging_multiple_output_handler(
+pub unsafe extern "C-unwind" fn rcl_logging_multiple_output_handler(
     location: *const rcutils_log_location_t,
     severity: c_int,
     name: *const c_char,

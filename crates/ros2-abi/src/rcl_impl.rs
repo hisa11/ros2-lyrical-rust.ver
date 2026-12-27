@@ -242,7 +242,7 @@ pub struct rcl_lexer_lookahead2_impl_t {
 }
 
 // 公開しない関数。定義側は `hidden!` で動的シンボル表から外す。
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     // common.h
     pub fn rcl_convert_rmw_ret_to_rcl_ret(rmw_ret: rmw_ret_t) -> rcl_ret_t;
     pub fn rcl_convert_rcutils_ret_to_rcl_ret(rcutils_ret: rcutils_ret_t) -> rcl_ret_t;

@@ -6,7 +6,7 @@ use ros2_abi::rmw::*;
 hidden!(rcl_convert_rmw_ret_to_rcl_ret, rcl_convert_rcutils_ret_to_rcl_ret);
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_convert_rmw_ret_to_rcl_ret(rmw_ret: rmw_ret_t) -> rcl_ret_t {
+pub extern "C-unwind" fn rcl_convert_rmw_ret_to_rcl_ret(rmw_ret: rmw_ret_t) -> rcl_ret_t {
     match rmw_ret {
         RMW_RET_OK => RCL_RET_OK,
         RMW_RET_INVALID_ARGUMENT => RCL_RET_INVALID_ARGUMENT,
@@ -18,7 +18,9 @@ pub extern "C" fn rcl_convert_rmw_ret_to_rcl_ret(rmw_ret: rmw_ret_t) -> rcl_ret_
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_convert_rcutils_ret_to_rcl_ret(rcutils_ret: rcutils_ret_t) -> rcl_ret_t {
+pub extern "C-unwind" fn rcl_convert_rcutils_ret_to_rcl_ret(
+    rcutils_ret: rcutils_ret_t,
+) -> rcl_ret_t {
     match rcutils_ret {
         RCUTILS_RET_OK => RCL_RET_OK,
         RCUTILS_RET_BAD_ALLOC => RCL_RET_BAD_ALLOC,

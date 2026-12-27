@@ -10,7 +10,7 @@ use crate::variant::rcl_yaml_variant_fini;
 const INIT_NUM_PARAMS_PER_NODE: usize = 128;
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn node_params_init(
+pub unsafe extern "C-unwind" fn node_params_init(
     node_params: *mut rcl_node_params_t,
     allocator: rcutils_allocator_t,
 ) -> rcutils_ret_t {
@@ -18,7 +18,7 @@ pub unsafe extern "C" fn node_params_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn node_params_init_with_capacity(
+pub unsafe extern "C-unwind" fn node_params_init_with_capacity(
     node_params: *mut rcl_node_params_t,
     capacity: usize,
     allocator: rcutils_allocator_t,
@@ -64,7 +64,7 @@ pub unsafe fn resize_zeroed<T>(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn node_params_reallocate(
+pub unsafe extern "C-unwind" fn node_params_reallocate(
     node_params: *mut rcl_node_params_t,
     new_capacity: usize,
     allocator: rcutils_allocator_t,
@@ -97,7 +97,7 @@ pub unsafe extern "C" fn node_params_reallocate(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_yaml_node_params_fini(
+pub unsafe extern "C-unwind" fn rcl_yaml_node_params_fini(
     node_params_st: *mut rcl_node_params_t,
     allocator: rcutils_allocator_t,
 ) {

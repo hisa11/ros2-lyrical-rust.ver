@@ -16,12 +16,12 @@ use crate::util::{
 };
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_get_zero_initialized_client() -> rcl_client_t {
+pub extern "C-unwind" fn rcl_get_zero_initialized_client() -> rcl_client_t {
     rcl_client_t { r#impl: null_mut() }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_client_init(
+pub unsafe extern "C-unwind" fn rcl_client_init(
     client: *mut rcl_client_t,
     node: *const rcl_node_t,
     type_support: *const rosidl_service_type_support_t,
@@ -123,7 +123,7 @@ unsafe fn create(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_client_fini(
+pub unsafe extern "C-unwind" fn rcl_client_fini(
     client: *mut rcl_client_t,
     node: *mut rcl_node_t,
 ) -> rcl_ret_t {
@@ -169,7 +169,7 @@ pub unsafe extern "C" fn rcl_client_fini(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_client_get_default_options() -> rcl_client_options_t {
+pub unsafe extern "C-unwind" fn rcl_client_get_default_options() -> rcl_client_options_t {
     rcl_client_options_t {
         qos: rmw_qos_profile_services_default,
         allocator: rcutils_get_default_allocator(),
@@ -177,7 +177,9 @@ pub unsafe extern "C" fn rcl_client_get_default_options() -> rcl_client_options_
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_client_get_service_name(client: *const rcl_client_t) -> *const c_char {
+pub unsafe extern "C-unwind" fn rcl_client_get_service_name(
+    client: *const rcl_client_t,
+) -> *const c_char {
     if !rcl_client_is_valid(client) {
         return null();
     }
@@ -185,7 +187,7 @@ pub unsafe extern "C" fn rcl_client_get_service_name(client: *const rcl_client_t
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_client_get_options(
+pub unsafe extern "C-unwind" fn rcl_client_get_options(
     client: *const rcl_client_t,
 ) -> *const rcl_client_options_t {
     if !rcl_client_is_valid(client) {
@@ -195,7 +197,7 @@ pub unsafe extern "C" fn rcl_client_get_options(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_client_get_rmw_handle(
+pub unsafe extern "C-unwind" fn rcl_client_get_rmw_handle(
     client: *const rcl_client_t,
 ) -> *mut rmw_client_t {
     if !rcl_client_is_valid(client) {
@@ -234,7 +236,7 @@ unsafe fn publish_event(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_send_request(
+pub unsafe extern "C-unwind" fn rcl_send_request(
     client: *const rcl_client_t,
     ros_request: *const c_void,
     sequence_number: *mut i64,
@@ -258,7 +260,7 @@ pub unsafe extern "C" fn rcl_send_request(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_take_response_with_info(
+pub unsafe extern "C-unwind" fn rcl_take_response_with_info(
     client: *const rcl_client_t,
     request_header: *mut rmw_service_info_t,
     ros_response: *mut c_void,
@@ -288,7 +290,7 @@ pub unsafe extern "C" fn rcl_take_response_with_info(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_take_response(
+pub unsafe extern "C-unwind" fn rcl_take_response(
     client: *const rcl_client_t,
     request_header: *mut rmw_request_id_t,
     ros_response: *mut c_void,
@@ -305,7 +307,7 @@ pub unsafe extern "C" fn rcl_take_response(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_client_is_valid(client: *const rcl_client_t) -> bool {
+pub unsafe extern "C-unwind" fn rcl_client_is_valid(client: *const rcl_client_t) -> bool {
     check_null_msg!(client, c"client pointer is invalid", false);
     let implementation = (*client).r#impl;
     check_null_msg!(implementation, c"client's rmw implementation is invalid", false);
@@ -314,7 +316,7 @@ pub unsafe extern "C" fn rcl_client_is_valid(client: *const rcl_client_t) -> boo
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_client_request_publisher_get_actual_qos(
+pub unsafe extern "C-unwind" fn rcl_client_request_publisher_get_actual_qos(
     client: *const rcl_client_t,
 ) -> *const rmw_qos_profile_t {
     if !rcl_client_is_valid(client) {
@@ -324,7 +326,7 @@ pub unsafe extern "C" fn rcl_client_request_publisher_get_actual_qos(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_client_response_subscription_get_actual_qos(
+pub unsafe extern "C-unwind" fn rcl_client_response_subscription_get_actual_qos(
     client: *const rcl_client_t,
 ) -> *const rmw_qos_profile_t {
     if !rcl_client_is_valid(client) {
@@ -334,7 +336,7 @@ pub unsafe extern "C" fn rcl_client_response_subscription_get_actual_qos(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_client_set_on_new_response_callback(
+pub unsafe extern "C-unwind" fn rcl_client_set_on_new_response_callback(
     client: *const rcl_client_t,
     callback: rcl_event_callback_t,
     user_data: *const c_void,
@@ -346,7 +348,7 @@ pub unsafe extern "C" fn rcl_client_set_on_new_response_callback(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_client_configure_service_introspection(
+pub unsafe extern "C-unwind" fn rcl_client_configure_service_introspection(
     client: *mut rcl_client_t,
     node: *mut rcl_node_t,
     clock: *mut rcl_clock_t,

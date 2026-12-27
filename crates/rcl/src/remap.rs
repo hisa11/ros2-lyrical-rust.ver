@@ -11,12 +11,12 @@ use ros2_abi::{
 hidden!(rcl_remap_name);
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_get_zero_initialized_remap() -> rcl_remap_t {
+pub extern "C-unwind" fn rcl_get_zero_initialized_remap() -> rcl_remap_t {
     rcl_remap_t { r#impl: null_mut() }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_remap_copy(
+pub unsafe extern "C-unwind" fn rcl_remap_copy(
     rule: *const rcl_remap_t,
     rule_out: *mut rcl_remap_t,
 ) -> rcl_ret_t {
@@ -134,7 +134,7 @@ impl Query {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_remap_name(
+pub unsafe extern "C-unwind" fn rcl_remap_name(
     local_arguments: *const rcl_arguments_t,
     global_arguments: *const rcl_arguments_t,
     type_bitmask: rcl_remap_type_t,
@@ -214,7 +214,7 @@ unsafe fn remap_endpoint_name(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_remap_topic_name(
+pub unsafe extern "C-unwind" fn rcl_remap_topic_name(
     local_arguments: *const rcl_arguments_t,
     global_arguments: *const rcl_arguments_t,
     topic_name: *const c_char,
@@ -237,7 +237,7 @@ pub unsafe extern "C" fn rcl_remap_topic_name(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_remap_service_name(
+pub unsafe extern "C-unwind" fn rcl_remap_service_name(
     local_arguments: *const rcl_arguments_t,
     global_arguments: *const rcl_arguments_t,
     service_name: *const c_char,
@@ -260,7 +260,7 @@ pub unsafe extern "C" fn rcl_remap_service_name(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_remap_node_name(
+pub unsafe extern "C-unwind" fn rcl_remap_node_name(
     local_arguments: *const rcl_arguments_t,
     global_arguments: *const rcl_arguments_t,
     node_name: *const c_char,
@@ -287,7 +287,7 @@ pub unsafe extern "C" fn rcl_remap_node_name(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_remap_node_namespace(
+pub unsafe extern "C-unwind" fn rcl_remap_node_namespace(
     local_arguments: *const rcl_arguments_t,
     global_arguments: *const rcl_arguments_t,
     node_name: *const c_char,
@@ -314,7 +314,7 @@ pub unsafe extern "C" fn rcl_remap_node_namespace(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_remap_fini(rule: *mut rcl_remap_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_remap_fini(rule: *mut rcl_remap_t) -> rcl_ret_t {
     check_arg!(rule, RCL_RET_INVALID_ARGUMENT);
     let remap = (*rule).r#impl;
     check_null_msg!(remap, c"rcl_remap_t finalized twice", RCL_RET_ERROR);

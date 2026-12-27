@@ -6,7 +6,7 @@ use ros2_abi::{can_return_with, check_allocator, check_arg, check_null_msg, set_
 const PEER_LENGTH: usize = RMW_DISCOVERY_OPTIONS_STATIC_PEERS_MAX_LENGTH;
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_discovery_options_init(
+pub unsafe extern "C-unwind" fn rmw_discovery_options_init(
     discovery_options: *mut rmw_discovery_options_t,
     size: usize,
     allocator: *mut rcutils_allocator_t,
@@ -40,7 +40,7 @@ pub unsafe extern "C" fn rmw_discovery_options_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_discovery_options_equal(
+pub unsafe extern "C-unwind" fn rmw_discovery_options_equal(
     left: *const rmw_discovery_options_t,
     right: *const rmw_discovery_options_t,
     result: *mut bool,
@@ -71,7 +71,7 @@ pub unsafe extern "C" fn rmw_discovery_options_equal(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_discovery_options_copy(
+pub unsafe extern "C-unwind" fn rmw_discovery_options_copy(
     src: *const rmw_discovery_options_t,
     allocator: *mut rcutils_allocator_t,
     dst: *mut rmw_discovery_options_t,
@@ -101,7 +101,7 @@ pub unsafe extern "C" fn rmw_discovery_options_copy(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_discovery_options_fini(
+pub unsafe extern "C-unwind" fn rmw_discovery_options_fini(
     discovery_options: *mut rmw_discovery_options_t,
 ) -> rmw_ret_t {
     check_arg!(discovery_options, RMW_RET_INVALID_ARGUMENT);

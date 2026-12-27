@@ -14,7 +14,7 @@ const NOT_FOUND: usize = usize::MAX;
 // ---- find.h ----
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_find(str: *const c_char, delimiter: c_char) -> usize {
+pub unsafe extern "C-unwind" fn rcutils_find(str: *const c_char, delimiter: c_char) -> usize {
     if str.is_null() {
         return NOT_FOUND;
     }
@@ -22,7 +22,7 @@ pub unsafe extern "C" fn rcutils_find(str: *const c_char, delimiter: c_char) -> 
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_findn(
+pub unsafe extern "C-unwind" fn rcutils_findn(
     str: *const c_char,
     delimiter: c_char,
     string_length: usize,
@@ -35,7 +35,7 @@ pub unsafe extern "C" fn rcutils_findn(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_find_last(str: *const c_char, delimiter: c_char) -> usize {
+pub unsafe extern "C-unwind" fn rcutils_find_last(str: *const c_char, delimiter: c_char) -> usize {
     if str.is_null() {
         return NOT_FOUND;
     }
@@ -43,7 +43,7 @@ pub unsafe extern "C" fn rcutils_find_last(str: *const c_char, delimiter: c_char
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_find_lastn(
+pub unsafe extern "C-unwind" fn rcutils_find_lastn(
     str: *const c_char,
     delimiter: c_char,
     string_length: usize,
@@ -58,7 +58,7 @@ pub unsafe extern "C" fn rcutils_find_lastn(
 // ---- strdup.h ----
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_strdup(
+pub unsafe extern "C-unwind" fn rcutils_strdup(
     str: *const c_char,
     allocator: rcutils_allocator_t,
 ) -> *mut c_char {
@@ -70,7 +70,7 @@ pub unsafe extern "C" fn rcutils_strdup(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_strndup(
+pub unsafe extern "C-unwind" fn rcutils_strndup(
     str: *const c_char,
     max_length: usize,
     allocator: rcutils_allocator_t,
@@ -86,7 +86,7 @@ pub unsafe extern "C" fn rcutils_strndup(
 // ---- join.h ----
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_join(
+pub unsafe extern "C-unwind" fn rcutils_join(
     string_array: *const rcutils_string_array_t,
     separator: *const c_char,
     allocator: rcutils_allocator_t,
@@ -130,7 +130,7 @@ pub unsafe extern "C" fn rcutils_join(
 ///
 /// upstreamは一致位置を可変長配列に溜めるが、こちらは数えてから1回だけ確保する。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_repl_str(
+pub unsafe extern "C-unwind" fn rcutils_repl_str(
     str: *const c_char,
     from: *const c_char,
     to: *const c_char,
@@ -181,7 +181,7 @@ pub unsafe extern "C" fn rcutils_repl_str(
 // ---- strcasecmp.h / strnlen.h ----
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_strcasecmp(
+pub unsafe extern "C-unwind" fn rcutils_strcasecmp(
     s1: *const c_char,
     s2: *const c_char,
     value: *mut c_int,
@@ -194,7 +194,7 @@ pub unsafe extern "C" fn rcutils_strcasecmp(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_strncasecmp(
+pub unsafe extern "C-unwind" fn rcutils_strncasecmp(
     s1: *const c_char,
     s2: *const c_char,
     n: usize,
@@ -208,7 +208,7 @@ pub unsafe extern "C" fn rcutils_strncasecmp(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_strnlen(s: *const c_char, maxlen: usize) -> usize {
+pub unsafe extern "C-unwind" fn rcutils_strnlen(s: *const c_char, maxlen: usize) -> usize {
     libc::strnlen(s, maxlen)
 }
 
@@ -219,7 +219,7 @@ unsafe fn set_errno(value: c_int) {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_vsnprintf(
+pub unsafe extern "C-unwind" fn rcutils_vsnprintf(
     buffer: *mut c_char,
     buffer_size: usize,
     format: *const c_char,
@@ -238,7 +238,7 @@ pub unsafe extern "C" fn rcutils_vsnprintf(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_snprintf(
+pub unsafe extern "C-unwind" fn rcutils_snprintf(
     buffer: *mut c_char,
     buffer_size: usize,
     format: *const c_char,
@@ -249,7 +249,7 @@ pub unsafe extern "C" fn rcutils_snprintf(
 
 /// 整形結果を確保して返す。NUL込みで `limit` バイトを超える分は切り捨てる。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_format_string_limit(
+pub unsafe extern "C-unwind" fn rcutils_format_string_limit(
     allocator: rcutils_allocator_t,
     limit: usize,
     format_string: *const c_char,
@@ -278,7 +278,7 @@ pub unsafe extern "C" fn rcutils_format_string_limit(
 // ---- cmdline_parser.h ----
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_cli_option_exist(
+pub unsafe extern "C-unwind" fn rcutils_cli_option_exist(
     begin: *mut *mut c_char,
     end: *mut *mut c_char,
     option: *const c_char,
@@ -292,7 +292,7 @@ pub unsafe extern "C" fn rcutils_cli_option_exist(
 
 /// `option` で始まる引数の次の引数を返す。無ければnull。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_cli_get_option(
+pub unsafe extern "C-unwind" fn rcutils_cli_get_option(
     begin: *mut *mut c_char,
     end: *mut *mut c_char,
     option: *const c_char,
@@ -310,13 +310,13 @@ pub unsafe extern "C" fn rcutils_cli_get_option(
 
 // ---- strerror.h ----
 
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     // GNU版。libc crate の `strerror_r` はXSI版（`__xpg_strerror_r`）に束縛されている。
     fn strerror_r(errnum: c_int, buffer: *mut c_char, length: usize) -> *mut c_char;
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_strerror(buffer: *mut c_char, buffer_length: usize) {
+pub unsafe extern "C-unwind" fn rcutils_strerror(buffer: *mut c_char, buffer_length: usize) {
     if buffer.is_null() || buffer_length == 0 {
         return;
     }
@@ -329,11 +329,11 @@ pub unsafe extern "C" fn rcutils_strerror(buffer: *mut c_char, buffer_length: us
 // ---- qsort.h ----
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_qsort(
+pub unsafe extern "C-unwind" fn rcutils_qsort(
     ptr: *mut c_void,
     count: usize,
     size: usize,
-    comp: Option<unsafe extern "C" fn(*const c_void, *const c_void) -> c_int>,
+    comp: Option<unsafe extern "C-unwind" fn(*const c_void, *const c_void) -> c_int>,
 ) -> rcutils_ret_t {
     if comp.is_none() {
         set_error!(c"comp is null");
@@ -343,6 +343,14 @@ pub unsafe extern "C" fn rcutils_qsort(
         return RCUTILS_RET_OK;
     }
     check_null_msg!(ptr, c"ptr is null", RCUTILS_RET_INVALID_ARGUMENT);
-    libc::qsort(ptr, count, size, comp);
+    unsafe extern "C-unwind" {
+        fn qsort(
+            base: *mut c_void,
+            count: usize,
+            size: usize,
+            comp: Option<unsafe extern "C-unwind" fn(*const c_void, *const c_void) -> c_int>,
+        );
+    }
+    qsort(ptr, count, size, comp);
     RCUTILS_RET_OK
 }

@@ -44,8 +44,8 @@ macro_rules! forward {
         }
         $(
             #[unsafe(no_mangle)]
-            pub unsafe extern "C" fn $name($($arg: $ty),*) -> $ret {
-                type Signature = unsafe extern "C" fn($($ty),*) -> $ret;
+            pub unsafe extern "C-unwind" fn $name($($arg: $ty),*) -> $ret {
+                type Signature = unsafe extern "C-unwind" fn($($ty),*) -> $ret;
                 // ヘッダと照合済みの宣言と、型が同じことを確かめる。
                 const _: Signature = ros2_abi::rmw::$name;
                 let address = $list::$name.get();
@@ -463,12 +463,12 @@ pub unsafe fn prefetch_symbols() {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_init(
+pub unsafe extern "C-unwind" fn rmw_init(
     options: *const rmw_init_options_t,
     context: *mut rmw_context_t,
 ) -> rmw_ret_t {
     type Signature =
-        unsafe extern "C" fn(*const rmw_init_options_t, *mut rmw_context_t) -> rmw_ret_t;
+        unsafe extern "C-unwind" fn(*const rmw_init_options_t, *mut rmw_context_t) -> rmw_ret_t;
     // upstreamはこれを最後に解決するので、RMWを読み込めないと関数の数だけ読み込みを繰り返す。
     // 先に解決しても、残るエラー文は同じになる。
     let address = RMW_INIT.get();

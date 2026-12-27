@@ -5,7 +5,7 @@ use ros2_abi::rmw::*;
 use ros2_abi::{check_arg, check_null_msg, set_error};
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_allocate(size: usize) -> *mut c_void {
+pub unsafe extern "C-unwind" fn rmw_allocate(size: usize) -> *mut c_void {
     let pointer = rcutils_get_default_allocator().alloc(size);
     if !pointer.is_null() {
         libc::memset(pointer, 0, size);
@@ -14,18 +14,18 @@ pub unsafe extern "C" fn rmw_allocate(size: usize) -> *mut c_void {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_free(pointer: *mut c_void) {
+pub unsafe extern "C-unwind" fn rmw_free(pointer: *mut c_void) {
     rcutils_get_default_allocator().free(pointer);
 }
 
 macro_rules! handle_allocators {
     ($($allocate:ident, $free:ident: $ty:ty;)*) => {$(
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $allocate() -> *mut $ty {
+        pub unsafe extern "C-unwind" fn $allocate() -> *mut $ty {
             rmw_allocate(size_of::<$ty>()).cast()
         }
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $free(handle: *mut $ty) {
+        pub unsafe extern "C-unwind" fn $free(handle: *mut $ty) {
             rmw_free(handle.cast())
         }
     )*};
@@ -42,7 +42,9 @@ handle_allocators! {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rmw_convert_rcutils_ret_to_rmw_ret(rcutils_ret: rcutils_ret_t) -> rmw_ret_t {
+pub extern "C-unwind" fn rmw_convert_rcutils_ret_to_rmw_ret(
+    rcutils_ret: rcutils_ret_t,
+) -> rmw_ret_t {
     match rcutils_ret {
         RCUTILS_RET_OK => RMW_RET_OK,
         RCUTILS_RET_INVALID_ARGUMENT => RMW_RET_INVALID_ARGUMENT,
@@ -52,7 +54,7 @@ pub extern "C" fn rmw_convert_rcutils_ret_to_rmw_ret(rcutils_ret: rcutils_ret_t)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_check_zero_rmw_string_array(
+pub unsafe extern "C-unwind" fn rmw_check_zero_rmw_string_array(
     array: *mut rcutils_string_array_t,
 ) -> rmw_ret_t {
     check_null_msg!(array, c"array is null", RMW_RET_ERROR);
@@ -68,7 +70,7 @@ pub unsafe extern "C" fn rmw_check_zero_rmw_string_array(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_event_fini(rmw_event: *mut rmw_event_t) -> rmw_ret_t {
+pub unsafe extern "C-unwind" fn rmw_event_fini(rmw_event: *mut rmw_event_t) -> rmw_ret_t {
     check_arg!(rmw_event, RMW_RET_INVALID_ARGUMENT);
     *rmw_event = rmw_event_t::ZERO;
     RMW_RET_OK

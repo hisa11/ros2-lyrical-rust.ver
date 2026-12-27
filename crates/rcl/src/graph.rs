@@ -86,7 +86,7 @@ unsafe fn names_and_types_by_node(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_get_publisher_names_and_types_by_node(
+pub unsafe extern "C-unwind" fn rcl_get_publisher_names_and_types_by_node(
     node: *const rcl_node_t,
     allocator: *mut rcl_allocator_t,
     no_demangle: bool,
@@ -116,7 +116,7 @@ pub unsafe extern "C" fn rcl_get_publisher_names_and_types_by_node(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_get_subscriber_names_and_types_by_node(
+pub unsafe extern "C-unwind" fn rcl_get_subscriber_names_and_types_by_node(
     node: *const rcl_node_t,
     allocator: *mut rcl_allocator_t,
     no_demangle: bool,
@@ -146,7 +146,7 @@ pub unsafe extern "C" fn rcl_get_subscriber_names_and_types_by_node(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_get_service_names_and_types_by_node(
+pub unsafe extern "C-unwind" fn rcl_get_service_names_and_types_by_node(
     node: *const rcl_node_t,
     allocator: *mut rcl_allocator_t,
     node_name: *const c_char,
@@ -168,7 +168,7 @@ pub unsafe extern "C" fn rcl_get_service_names_and_types_by_node(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_get_client_names_and_types_by_node(
+pub unsafe extern "C-unwind" fn rcl_get_client_names_and_types_by_node(
     node: *const rcl_node_t,
     allocator: *mut rcl_allocator_t,
     node_name: *const c_char,
@@ -190,7 +190,7 @@ pub unsafe extern "C" fn rcl_get_client_names_and_types_by_node(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_get_topic_names_and_types(
+pub unsafe extern "C-unwind" fn rcl_get_topic_names_and_types(
     node: *const rcl_node_t,
     allocator: *mut rcl_allocator_t,
     no_demangle: bool,
@@ -212,7 +212,7 @@ pub unsafe extern "C" fn rcl_get_topic_names_and_types(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_get_service_names_and_types(
+pub unsafe extern "C-unwind" fn rcl_get_service_names_and_types(
     node: *const rcl_node_t,
     allocator: *mut rcl_allocator_t,
     service_names_and_types: *mut rcl_names_and_types_t,
@@ -232,7 +232,7 @@ pub unsafe extern "C" fn rcl_get_service_names_and_types(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_names_and_types_init(
+pub unsafe extern "C-unwind" fn rcl_names_and_types_init(
     names_and_types: *mut rcl_names_and_types_t,
     size: usize,
     allocator: *mut rcl_allocator_t,
@@ -244,7 +244,7 @@ pub unsafe extern "C" fn rcl_names_and_types_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_names_and_types_fini(
+pub unsafe extern "C-unwind" fn rcl_names_and_types_fini(
     topic_names_and_types: *mut rcl_names_and_types_t,
 ) -> rcl_ret_t {
     can_return_with!(RCL_RET_INVALID_ARGUMENT);
@@ -276,7 +276,7 @@ macro_rules! check_empty_array {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_get_node_names(
+pub unsafe extern "C-unwind" fn rcl_get_node_names(
     node: *const rcl_node_t,
     _allocator: rcl_allocator_t,
     node_names: *mut rcutils_string_array_t,
@@ -312,7 +312,7 @@ pub unsafe extern "C" fn rcl_get_node_names(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_get_node_names_with_enclaves(
+pub unsafe extern "C-unwind" fn rcl_get_node_names_with_enclaves(
     node: *const rcl_node_t,
     _allocator: rcl_allocator_t,
     node_names: *mut rcutils_string_array_t,
@@ -332,7 +332,7 @@ pub unsafe extern "C" fn rcl_get_node_names_with_enclaves(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_count_publishers(
+pub unsafe extern "C-unwind" fn rcl_count_publishers(
     node: *const rcl_node_t,
     topic_name: *const c_char,
     count: *mut usize,
@@ -345,7 +345,7 @@ pub unsafe extern "C" fn rcl_count_publishers(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_count_subscribers(
+pub unsafe extern "C-unwind" fn rcl_count_subscribers(
     node: *const rcl_node_t,
     topic_name: *const c_char,
     count: *mut usize,
@@ -358,7 +358,7 @@ pub unsafe extern "C" fn rcl_count_subscribers(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_count_clients(
+pub unsafe extern "C-unwind" fn rcl_count_clients(
     node: *const rcl_node_t,
     service_name: *const c_char,
     count: *mut usize,
@@ -371,7 +371,7 @@ pub unsafe extern "C" fn rcl_count_clients(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_count_services(
+pub unsafe extern "C-unwind" fn rcl_count_services(
     node: *const rcl_node_t,
     service_name: *const c_char,
     count: *mut usize,
@@ -384,7 +384,7 @@ pub unsafe extern "C" fn rcl_count_services(
 }
 
 type CountEntities =
-    unsafe extern "C" fn(*const rcl_node_t, *const c_char, *mut usize) -> rcl_ret_t;
+    unsafe extern "C-unwind" fn(*const rcl_node_t, *const c_char, *mut usize) -> rcl_ret_t;
 
 /// 端点の数が `expected_count` に届くか、`timeout`（負なら無制限）が過ぎるまで待つ。
 unsafe fn wait_for_entities(
@@ -486,7 +486,7 @@ unsafe fn wait_on_graph(
 macro_rules! define_wait_for {
     ($($function:ident($name:ident) => $count:ident;)+) => {$(
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $function(
+        pub unsafe extern "C-unwind" fn $function(
             node: *const rcl_node_t,
             allocator: *mut rcl_allocator_t,
             $name: *const c_char,
@@ -510,7 +510,7 @@ define_wait_for! {
 macro_rules! define_info_by {
     ($function:ident($name:ident, $out:ident: $array:ty) => $query:ident, $check_zero:ident, $message:literal) => {
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $function(
+        pub unsafe extern "C-unwind" fn $function(
             node: *const rcl_node_t,
             allocator: *mut rcutils_allocator_t,
             $name: *const c_char,
@@ -558,7 +558,7 @@ define_info_by! {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_service_server_is_available(
+pub unsafe extern "C-unwind" fn rcl_service_server_is_available(
     node: *const rcl_node_t,
     client: *const rcl_client_t,
     is_available: *mut bool,

@@ -25,7 +25,9 @@ too_many_arguments = "allow"
 not_unsafe_ptr_arg_deref = "allow"
 
 [profile.release]
-panic = "abort"
+# 公式のRMWは、メモリ不足などをC++の例外で知らせる。例外はコア層を通って rclcpp まで届く。
+# "abort" だと、そのときロックや使用中の印を放すDropが走らない。
+panic = "unwind"
 lto = "fat"
 codegen-units = 1
 debug = "line-tables-only"

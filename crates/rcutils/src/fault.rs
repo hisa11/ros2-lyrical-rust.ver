@@ -8,17 +8,17 @@ const NEVER_FAIL: i64 = -1;
 static COUNT: AtomicI64 = AtomicI64::new(NEVER_FAIL);
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcutils_fault_injection_set_count(count: i64) {
+pub extern "C-unwind" fn rcutils_fault_injection_set_count(count: i64) {
     COUNT.store(count, Ordering::SeqCst);
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcutils_fault_injection_get_count() -> i64 {
+pub extern "C-unwind" fn rcutils_fault_injection_get_count() -> i64 {
     COUNT.load(Ordering::SeqCst)
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcutils_fault_injection_is_test_complete() -> bool {
+pub extern "C-unwind" fn rcutils_fault_injection_is_test_complete() -> bool {
     if cfg!(feature = "fault-injection") {
         rcutils_fault_injection_get_count() > NEVER_FAIL
     } else {
@@ -28,7 +28,7 @@ pub extern "C" fn rcutils_fault_injection_is_test_complete() -> bool {
 
 /// 残り回数を1減らし、減らす前の値を返す。0が返ったら呼び出し側が失敗させる。
 #[unsafe(no_mangle)]
-pub extern "C" fn _rcutils_fault_injection_maybe_fail() -> i64 {
+pub extern "C-unwind" fn _rcutils_fault_injection_maybe_fail() -> i64 {
     let mut count = COUNT.load(Ordering::SeqCst);
     while count > NEVER_FAIL {
         match COUNT.compare_exchange_weak(count, count - 1, Ordering::SeqCst, Ordering::SeqCst) {

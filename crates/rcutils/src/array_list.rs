@@ -38,12 +38,12 @@ unsafe fn slot(this: *const Impl, index: usize) -> *mut u8 {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcutils_get_zero_initialized_array_list() -> rcutils_array_list_t {
+pub extern "C-unwind" fn rcutils_get_zero_initialized_array_list() -> rcutils_array_list_t {
     rcutils_array_list_t { r#impl: null_mut() }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_array_list_init(
+pub unsafe extern "C-unwind" fn rcutils_array_list_init(
     array_list: *mut rcutils_array_list_t,
     initial_capacity: usize,
     data_size: usize,
@@ -82,7 +82,7 @@ pub unsafe extern "C" fn rcutils_array_list_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_array_list_fini(
+pub unsafe extern "C-unwind" fn rcutils_array_list_fini(
     array_list: *mut rcutils_array_list_t,
 ) -> rcutils_ret_t {
     let this = validated!(array_list);
@@ -94,7 +94,7 @@ pub unsafe extern "C" fn rcutils_array_list_fini(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_array_list_add(
+pub unsafe extern "C-unwind" fn rcutils_array_list_add(
     array_list: *mut rcutils_array_list_t,
     data: *const c_void,
 ) -> rcutils_ret_t {
@@ -120,7 +120,7 @@ pub unsafe extern "C" fn rcutils_array_list_add(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_array_list_set(
+pub unsafe extern "C-unwind" fn rcutils_array_list_set(
     array_list: *mut rcutils_array_list_t,
     index: usize,
     data: *const c_void,
@@ -133,7 +133,7 @@ pub unsafe extern "C" fn rcutils_array_list_set(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_array_list_remove(
+pub unsafe extern "C-unwind" fn rcutils_array_list_remove(
     array_list: *mut rcutils_array_list_t,
     index: usize,
 ) -> rcutils_ret_t {
@@ -146,7 +146,7 @@ pub unsafe extern "C" fn rcutils_array_list_remove(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_array_list_get(
+pub unsafe extern "C-unwind" fn rcutils_array_list_get(
     array_list: *const rcutils_array_list_t,
     index: usize,
     data: *mut c_void,
@@ -159,7 +159,7 @@ pub unsafe extern "C" fn rcutils_array_list_get(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_array_list_get_size(
+pub unsafe extern "C-unwind" fn rcutils_array_list_get_size(
     array_list: *const rcutils_array_list_t,
     size: *mut usize,
 ) -> rcutils_ret_t {

@@ -9,14 +9,14 @@ use ros2_abi::rosidl::*;
 use ros2_abi::{can_return_with, check_allocator, check_arg, check_null_msg, set_error};
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_get_zero_initialized_service_event_publisher() -> rcl_service_event_publisher_t
-{
+pub extern "C-unwind" fn rcl_get_zero_initialized_service_event_publisher()
+-> rcl_service_event_publisher_t {
     // SAFETY: 全メンバーが整数・bool・生ポインタ・Option<fn>なので、全ビット0が有効な値になる。
     unsafe { core::mem::zeroed() }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_service_event_publisher_is_valid(
+pub unsafe extern "C-unwind" fn rcl_service_event_publisher_is_valid(
     service_event_publisher: *const rcl_service_event_publisher_t,
 ) -> bool {
     check_null_msg!(service_event_publisher, c"service_event_publisher is invalid", false);
@@ -60,7 +60,7 @@ unsafe fn create_publisher(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_service_event_publisher_init(
+pub unsafe extern "C-unwind" fn rcl_service_event_publisher_init(
     service_event_publisher: *mut rcl_service_event_publisher_t,
     node: *const rcl_node_t,
     clock: *mut rcl_clock_t,
@@ -124,7 +124,7 @@ pub unsafe extern "C" fn rcl_service_event_publisher_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_service_event_publisher_fini(
+pub unsafe extern "C-unwind" fn rcl_service_event_publisher_fini(
     service_event_publisher: *mut rcl_service_event_publisher_t,
     node: *mut rcl_node_t,
 ) -> rcl_ret_t {
@@ -157,7 +157,7 @@ pub unsafe extern "C" fn rcl_service_event_publisher_fini(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_send_service_event_message(
+pub unsafe extern "C-unwind" fn rcl_send_service_event_message(
     service_event_publisher: *const rcl_service_event_publisher_t,
     event_type: u8,
     ros_response_request: *const c_void,
@@ -223,7 +223,7 @@ pub unsafe extern "C" fn rcl_send_service_event_message(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_service_event_publisher_change_state(
+pub unsafe extern "C-unwind" fn rcl_service_event_publisher_change_state(
     service_event_publisher: *mut rcl_service_event_publisher_t,
     introspection_state: rcl_service_introspection_state_t,
 ) -> rcl_ret_t {

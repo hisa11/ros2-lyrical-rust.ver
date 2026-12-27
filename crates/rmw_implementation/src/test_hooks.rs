@@ -21,7 +21,7 @@ pub struct SharedPtr {
 /// `std::shared_ptr<rcpputils::SharedLibrary> load_library()`
 /// 自明でない型の戻り値は、呼び出し側が渡す領域に書く。
 #[unsafe(no_mangle)]
-unsafe extern "C" fn _Z12load_libraryv(result: *mut SharedPtr) -> *mut SharedPtr {
+unsafe extern "C-unwind" fn _Z12load_libraryv(result: *mut SharedPtr) -> *mut SharedPtr {
     // テストの中だけなので、読み込んだものは解放しない。
     let pointer = match load_library() {
         Ok(library) => Box::into_raw(Box::new(library)),
@@ -34,7 +34,7 @@ unsafe extern "C" fn _Z12load_libraryv(result: *mut SharedPtr) -> *mut SharedPtr
 /// `void * lookup_symbol(std::shared_ptr<rcpputils::SharedLibrary>, const std::string &)`
 /// `std::string` の先頭は、NUL終端した文字列へのポインタ。
 #[unsafe(no_mangle)]
-unsafe extern "C" fn _Z13lookup_symbolSt10shared_ptrIN9rcpputils13SharedLibraryEERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEE(
+unsafe extern "C-unwind" fn _Z13lookup_symbolSt10shared_ptrIN9rcpputils13SharedLibraryEERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEE(
     library: *const SharedPtr,
     symbol_name: *const *const c_char,
 ) -> *mut c_void {
@@ -49,12 +49,12 @@ unsafe extern "C" fn _Z13lookup_symbolSt10shared_ptrIN9rcpputils13SharedLibraryE
 }
 
 #[unsafe(no_mangle)]
-unsafe extern "C" fn prefetch_symbols() {
+unsafe extern "C-unwind" fn prefetch_symbols() {
     interface::prefetch_symbols();
 }
 
 /// `void unload_library()`
 #[unsafe(no_mangle)]
-unsafe extern "C" fn _Z14unload_libraryv() {
+unsafe extern "C-unwind" fn _Z14unload_libraryv() {
     interface::unload_library();
 }

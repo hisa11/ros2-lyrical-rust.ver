@@ -11,7 +11,7 @@ const NO_LIMIT: usize = usize::MAX;
 macro_rules! endpoint_name {
     ($function:ident, $output:ident, $what:literal, $format:literal) => {
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $function(
+        pub unsafe extern "C-unwind" fn $function(
             action_name: *const c_char,
             allocator: rcl_allocator_t,
             $output: *mut *mut c_char,

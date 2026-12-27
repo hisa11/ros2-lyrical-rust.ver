@@ -15,7 +15,7 @@ use crate::util::yes_no;
 // ---- 結果の取り出し ----
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_get_zero_initialized_arguments() -> rcl_arguments_t {
+pub extern "C-unwind" fn rcl_get_zero_initialized_arguments() -> rcl_arguments_t {
     rcl_arguments_t { r#impl: null_mut() }
 }
 
@@ -46,7 +46,9 @@ unsafe fn output_indices(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_arguments_get_count_unparsed(args: *const rcl_arguments_t) -> c_int {
+pub unsafe extern "C-unwind" fn rcl_arguments_get_count_unparsed(
+    args: *const rcl_arguments_t,
+) -> c_int {
     if args.is_null() || (*args).r#impl.is_null() {
         return -1;
     }
@@ -54,7 +56,7 @@ pub unsafe extern "C" fn rcl_arguments_get_count_unparsed(args: *const rcl_argum
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_arguments_get_unparsed(
+pub unsafe extern "C-unwind" fn rcl_arguments_get_unparsed(
     args: *const rcl_arguments_t,
     allocator: rcl_allocator_t,
     output_unparsed_indices: *mut *mut c_int,
@@ -71,7 +73,7 @@ pub unsafe extern "C" fn rcl_arguments_get_unparsed(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_arguments_get_count_unparsed_ros(
+pub unsafe extern "C-unwind" fn rcl_arguments_get_count_unparsed_ros(
     args: *const rcl_arguments_t,
 ) -> c_int {
     if args.is_null() || (*args).r#impl.is_null() {
@@ -81,7 +83,7 @@ pub unsafe extern "C" fn rcl_arguments_get_count_unparsed_ros(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_arguments_get_unparsed_ros(
+pub unsafe extern "C-unwind" fn rcl_arguments_get_unparsed_ros(
     args: *const rcl_arguments_t,
     allocator: rcl_allocator_t,
     output_unparsed_ros_indices: *mut *mut c_int,
@@ -102,7 +104,7 @@ pub unsafe extern "C" fn rcl_arguments_get_unparsed_ros(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_arguments_get_param_files_count(
+pub unsafe extern "C-unwind" fn rcl_arguments_get_param_files_count(
     args: *const rcl_arguments_t,
 ) -> c_int {
     if args.is_null() || (*args).r#impl.is_null() {
@@ -112,7 +114,7 @@ pub unsafe extern "C" fn rcl_arguments_get_param_files_count(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_arguments_get_param_files(
+pub unsafe extern "C-unwind" fn rcl_arguments_get_param_files(
     arguments: *const rcl_arguments_t,
     allocator: rcl_allocator_t,
     parameter_files: *mut *mut *mut c_char,
@@ -145,7 +147,7 @@ pub unsafe extern "C" fn rcl_arguments_get_param_files(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_arguments_get_param_overrides(
+pub unsafe extern "C-unwind" fn rcl_arguments_get_param_overrides(
     arguments: *const rcl_arguments_t,
     parameter_overrides: *mut *mut rcl_params_t,
 ) -> rcl_ret_t {
@@ -167,7 +169,7 @@ pub unsafe extern "C" fn rcl_arguments_get_param_overrides(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_arguments_get_log_levels(
+pub unsafe extern "C-unwind" fn rcl_arguments_get_log_levels(
     arguments: *const rcl_arguments_t,
     log_levels: *mut rcl_log_levels_t,
 ) -> rcl_ret_t {
@@ -184,7 +186,7 @@ pub unsafe extern "C" fn rcl_arguments_get_log_levels(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_remove_ros_arguments(
+pub unsafe extern "C-unwind" fn rcl_remove_ros_arguments(
     argv: *const *const c_char,
     args: *const rcl_arguments_t,
     allocator: rcl_allocator_t,
@@ -1011,7 +1013,7 @@ unsafe fn allocate_impl(allocator: &rcl_allocator_t) -> *mut rcl_arguments_impl_
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_parse_arguments(
+pub unsafe extern "C-unwind" fn rcl_parse_arguments(
     argc: c_int,
     argv: *const *const c_char,
     allocator: rcl_allocator_t,
@@ -1115,7 +1117,7 @@ unsafe fn copy_into(
 
 /// ログ関係の設定（レベル、出力先、外部ログのファイル名）は写さない。上流と同じ。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_arguments_copy(
+pub unsafe extern "C-unwind" fn rcl_arguments_copy(
     args: *const rcl_arguments_t,
     args_out: *mut rcl_arguments_t,
 ) -> rcl_ret_t {
@@ -1145,7 +1147,7 @@ pub unsafe extern "C" fn rcl_arguments_copy(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_arguments_fini(args: *mut rcl_arguments_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_arguments_fini(args: *mut rcl_arguments_t) -> rcl_ret_t {
     check_arg!(args, RCL_RET_INVALID_ARGUMENT);
     let arguments = (*args).r#impl;
     check_null_msg!(arguments, c"rcl_arguments_t finalized twice", RCL_RET_ERROR);

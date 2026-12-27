@@ -8,17 +8,17 @@ use ros2_abi::rmw::*;
 use ros2_abi::{check_allocator, check_arg, check_null_msg, set_error, write_stderr};
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rmw_get_default_publisher_options() -> rmw_publisher_options_t {
+pub extern "C-unwind" fn rmw_get_default_publisher_options() -> rmw_publisher_options_t {
     rmw_publisher_options_t::default()
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rmw_get_default_subscription_options() -> rmw_subscription_options_t {
+pub extern "C-unwind" fn rmw_get_default_subscription_options() -> rmw_subscription_options_t {
     rmw_subscription_options_t::default()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_enclave_options_copy(
+pub unsafe extern "C-unwind" fn rmw_enclave_options_copy(
     src: *const c_char,
     allocator: *const rcutils_allocator_t,
     dst: *mut *mut c_char,
@@ -33,7 +33,7 @@ pub unsafe extern "C" fn rmw_enclave_options_copy(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_enclave_options_fini(
+pub unsafe extern "C-unwind" fn rmw_enclave_options_fini(
     enclave_options: *mut c_char,
     allocator: *const rcutils_allocator_t,
 ) -> rmw_ret_t {
@@ -44,7 +44,7 @@ pub unsafe extern "C" fn rmw_enclave_options_fini(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rmw_get_default_security_options() -> rmw_security_options_t {
+pub extern "C-unwind" fn rmw_get_default_security_options() -> rmw_security_options_t {
     rmw_security_options_t {
         enforce_security: RMW_SECURITY_ENFORCEMENT_PERMISSIVE,
         security_root_path: null_mut(),
@@ -52,7 +52,7 @@ pub extern "C" fn rmw_get_default_security_options() -> rmw_security_options_t {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_security_options_copy(
+pub unsafe extern "C-unwind" fn rmw_security_options_copy(
     src: *const rmw_security_options_t,
     allocator: *const rcutils_allocator_t,
     dst: *mut rmw_security_options_t,
@@ -72,7 +72,7 @@ pub unsafe extern "C" fn rmw_security_options_copy(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_security_options_set_root_path(
+pub unsafe extern "C-unwind" fn rmw_security_options_set_root_path(
     security_root_path: *const c_char,
     allocator: *const rcutils_allocator_t,
     security_options: *mut rmw_security_options_t,
@@ -88,7 +88,7 @@ pub unsafe extern "C" fn rmw_security_options_set_root_path(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_security_options_fini(
+pub unsafe extern "C-unwind" fn rmw_security_options_fini(
     security_options: *mut rmw_security_options_t,
     allocator: *const rcutils_allocator_t,
 ) -> rmw_ret_t {
@@ -102,7 +102,7 @@ pub unsafe extern "C" fn rmw_security_options_fini(
 const FINI_FAILED: &CStr = c"Failed to fini string array.\n";
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_subscription_content_filter_options_init(
+pub unsafe extern "C-unwind" fn rmw_subscription_content_filter_options_init(
     filter_expression: *const c_char,
     expression_parameters_argc: usize,
     expression_parameter_argv: *mut *const c_char,
@@ -145,7 +145,7 @@ pub unsafe extern "C" fn rmw_subscription_content_filter_options_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_subscription_content_filter_options_set(
+pub unsafe extern "C-unwind" fn rmw_subscription_content_filter_options_set(
     filter_expression: *const c_char,
     expression_parameters_argc: usize,
     expression_parameter_argv: *mut *const c_char,
@@ -178,7 +178,7 @@ pub unsafe extern "C" fn rmw_subscription_content_filter_options_set(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_subscription_content_filter_options_copy(
+pub unsafe extern "C-unwind" fn rmw_subscription_content_filter_options_copy(
     src: *const rmw_subscription_content_filter_options_t,
     allocator: *const rcutils_allocator_t,
     dst: *mut rmw_subscription_content_filter_options_t,
@@ -196,7 +196,7 @@ pub unsafe extern "C" fn rmw_subscription_content_filter_options_copy(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rmw_subscription_content_filter_options_fini(
+pub unsafe extern "C-unwind" fn rmw_subscription_content_filter_options_fini(
     options: *mut rmw_subscription_content_filter_options_t,
     allocator: *const rcutils_allocator_t,
 ) -> rmw_ret_t {

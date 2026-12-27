@@ -5,7 +5,7 @@ use ros2_abi::check_arg;
 use ros2_abi::rcl::*;
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_validate_topic_name(
+pub unsafe extern "C-unwind" fn rcl_validate_topic_name(
     topic_name: *const c_char,
     validation_result: *mut c_int,
     invalid_index: *mut usize,
@@ -72,7 +72,7 @@ fn first_problem(name: &[u8]) -> Option<(c_int, usize)> {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_validate_topic_name_with_size(
+pub unsafe extern "C-unwind" fn rcl_validate_topic_name_with_size(
     topic_name: *const c_char,
     topic_name_length: usize,
     validation_result: *mut c_int,
@@ -96,7 +96,7 @@ pub unsafe extern "C" fn rcl_validate_topic_name_with_size(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_topic_name_validation_result_string(
+pub extern "C-unwind" fn rcl_topic_name_validation_result_string(
     validation_result: c_int,
 ) -> *const c_char {
     let message = match validation_result {

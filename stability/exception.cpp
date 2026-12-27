@@ -1,0 +1,124 @@
+// RMW（C++）や spdlog の例外が、コア層の関数を通り抜けたあとも使い続けられるか。
+//   tools/dev.sh exec stability/exception.sh
+//
+// メモリ不足のとき rmw_publish は std::bad_alloc を投げる。例外はコア層を通って rclcpp まで届き、
+// rclcpp が受け止めて動き続ける。コア層がロックや「使用中」の印を残すと、後で止まるか落ちる。
+// libs: -rdynamic -lrclcpp -lrcl -lrmw -lrcutils -lrosidl_runtime_c -ltracetools -llibstatistics_collector -lrcl_logging_interface -lstd_msgs__rosidl_typesupport_cpp -lrcl_interfaces__rosidl_typesupport_cpp -lstatistics_msgs__rosidl_typesupport_cpp -ldl
+
+#include <dlfcn.h>
+#include <unistd.h>
+
+#include <atomic>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <functional>
+#include <future>
+#include <memory>
+#include <new>
+#include <string>
+#include <thread>
+
+#include "rclcpp/rclcpp.hpp"
+#include "rcl_logging_interface/rcl_logging_interface.h"
+#include "rmw/rmw.h"
+#include "std_msgs/msg/string.hpp"
+
+static std::atomic<bool> throw_in_publish{false};
+static std::atomic<bool> throw_in_external_log{false};
+static std::atomic<int> thrown{0};
+
+// 実行ファイルの定義が、共有ライブラリのものより先に使われる。
+extern "C" rmw_ret_t rmw_publish(
+  const rmw_publisher_t * publisher, const void * message, rmw_publisher_allocation_t * allocation)
+{
+  static auto original = reinterpret_cast<decltype(&rmw_publish)>(dlsym(RTLD_NEXT, "rmw_publish"));
+  if (throw_in_publish) {
+    ++thrown;
+    throw std::bad_alloc();
+  }
+  return original(publisher, message, allocation);
+}
+
+extern "C" void rcl_logging_external_log(int severity, const char * name, const char * message)
+{
+  static auto original = reinterpret_cast<decltype(&rcl_logging_external_log)>(
+    dlsym(RTLD_NEXT, "rcl_logging_external_log"));
+  if (throw_in_external_log) {
+    ++thrown;
+    throw std::bad_alloc();
+  }
+  original(severity, name, message);
+}
+
+static int failures = 0;
+
+enum class On {this_thread, another_thread};
+
+// `work` が3秒で戻らなければ、止まったとみなして終わる。
+static void step(const char * what, On where, std::function<bool()> work)
+{
+  std::promise<void> finished;
+  std::thread watchdog([&, result = finished.get_future()] {
+      if (result.wait_for(std::chrono::seconds(3)) != std::future_status::ready) {
+        printf("%s: 戻らない\n", what);
+        fflush(stdout);
+        _exit(2);
+      }
+    });
+  bool ok = where == On::this_thread ? work() : std::async(std::launch::async, work).get();
+  finished.set_value();
+  watchdog.join();
+  failures += !ok;
+  printf("%s: %s\n", what, ok ? "ok" : "NG");
+  fflush(stdout);
+}
+
+static bool logs_throw(const rclcpp::Node::SharedPtr & node, int count)
+{
+  int before = thrown;
+  for (int i = 0; i < count; ++i) {
+    RCLCPP_INFO(node->get_logger(), "log %d", i);
+  }
+  return thrown - before == count;
+}
+
+int main(int argc, char ** argv)
+{
+  rclcpp::init(argc, argv);
+  auto node = std::make_shared<rclcpp::Node>("thrower");
+  auto other = std::make_shared<rclcpp::Node>("other");
+  auto publisher = node->create_publisher<std_msgs::msg::String>("chatter", 10);
+
+  throw_in_publish = true;
+  step("送信の例外が呼び出し側まで届く（1000回）", On::this_thread, [&] {
+      int caught = 0;
+      for (int i = 0; i < 1000; ++i) {
+        try {
+          publisher->publish(std_msgs::msg::String());
+        } catch (const std::bad_alloc &) {
+          ++caught;
+        }
+      }
+      return caught == 1000;
+    });
+  step("ログ（/rosout）の途中の例外 1000回", On::this_thread, [&] {return logs_throw(node, 1000);});
+  throw_in_publish = false;
+  step("そのあとの送信とログ", On::this_thread, [&] {
+      publisher->publish(std_msgs::msg::String());
+      RCLCPP_INFO(node->get_logger(), "again");
+      return true;
+    });
+  step("そのノードを別のスレッドで破棄", On::another_thread, [&] {publisher.reset(); node.reset(); return true;});
+  step("同じ名前のノードを作り直してログ", On::this_thread, [&] {
+      node = std::make_shared<rclcpp::Node>("thrower");
+      RCLCPP_INFO(node->get_logger(), "recreated");
+      return true;
+    });
+  throw_in_external_log = true;
+  step("ログファイルへの出力の途中の例外 1000回", On::this_thread, [&] {return logs_throw(node, 1000);});
+  throw_in_external_log = false;
+  step("他のノードのログ", On::this_thread, [&] {RCLCPP_INFO(other->get_logger(), "alive"); return true;});
+  step("終了", On::another_thread, [&] {node.reset(); other.reset(); return rclcpp::shutdown();});
+  return failures != 0;
+}

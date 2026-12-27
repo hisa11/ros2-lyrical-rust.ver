@@ -9,7 +9,7 @@ type Failure = &'static CStr;
 
 /// ログの置き場所。`ROS_LOG_DIR`、`ROS_HOME/log`、`~/.ros/log` の順に、空でない最初のものを使う。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_logging_get_logging_directory(
+pub unsafe extern "C-unwind" fn rcl_logging_get_logging_directory(
     allocator: rcutils_allocator_t,
     directory: *mut *mut c_char,
 ) -> rcl_logging_ret_t {

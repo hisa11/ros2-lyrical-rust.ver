@@ -98,7 +98,7 @@ export_element!(
 );
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c__String__assignn(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c__String__assignn(
     str: *mut rosidl_runtime_c__String,
     value: *const c_char,
     n: usize,
@@ -107,7 +107,7 @@ pub unsafe extern "C" fn rosidl_runtime_c__String__assignn(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c__String__assign(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c__String__assign(
     str: *mut rosidl_runtime_c__String,
     value: *const c_char,
 ) -> bool {
@@ -115,7 +115,7 @@ pub unsafe extern "C" fn rosidl_runtime_c__String__assign(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c__String__resize(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c__String__resize(
     str: *mut rosidl_runtime_c__String,
     n: usize,
 ) -> bool {
@@ -123,7 +123,7 @@ pub unsafe extern "C" fn rosidl_runtime_c__String__resize(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c__U16String__assignn(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c__U16String__assignn(
     str: *mut rosidl_runtime_c__U16String,
     value: *const u16,
     n: usize,
@@ -133,7 +133,7 @@ pub unsafe extern "C" fn rosidl_runtime_c__U16String__assignn(
 
 /// `n` はバイト数。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c__U16String__assignn_from_char(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c__U16String__assignn_from_char(
     str: *mut rosidl_runtime_c__U16String,
     value: *const c_char,
     n: usize,
@@ -142,7 +142,7 @@ pub unsafe extern "C" fn rosidl_runtime_c__U16String__assignn_from_char(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c__U16String__assign(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c__U16String__assign(
     str: *mut rosidl_runtime_c__U16String,
     value: *const u16,
 ) -> bool {
@@ -150,7 +150,7 @@ pub unsafe extern "C" fn rosidl_runtime_c__U16String__assign(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c__U16String__len(value: *const u16) -> usize {
+pub unsafe extern "C-unwind" fn rosidl_runtime_c__U16String__len(value: *const u16) -> usize {
     let mut len = 0;
     while !value.is_null() && *value.add(len) != 0 {
         len += 1;
@@ -159,7 +159,7 @@ pub unsafe extern "C" fn rosidl_runtime_c__U16String__len(value: *const u16) -> 
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rosidl_runtime_c__U16String__resize(
+pub unsafe extern "C-unwind" fn rosidl_runtime_c__U16String__resize(
     str: *mut rosidl_runtime_c__U16String,
     n: usize,
 ) -> bool {

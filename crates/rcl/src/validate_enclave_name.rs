@@ -7,7 +7,7 @@ use ros2_abi::rmw::*;
 use ros2_abi::{can_set_msg_and_return_with, check_arg, set_error_fmt};
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_validate_enclave_name(
+pub unsafe extern "C-unwind" fn rcl_validate_enclave_name(
     enclave: *const c_char,
     validation_result: *mut c_int,
     invalid_index: *mut usize,
@@ -22,7 +22,7 @@ pub unsafe extern "C" fn rcl_validate_enclave_name(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_validate_enclave_name_with_size(
+pub unsafe extern "C-unwind" fn rcl_validate_enclave_name_with_size(
     enclave: *const c_char,
     enclave_length: usize,
     validation_result: *mut c_int,
@@ -84,7 +84,7 @@ pub unsafe extern "C" fn rcl_validate_enclave_name_with_size(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_enclave_name_validation_result_string(
+pub extern "C-unwind" fn rcl_enclave_name_validation_result_string(
     validation_result: c_int,
 ) -> *const c_char {
     let message = match validation_result {

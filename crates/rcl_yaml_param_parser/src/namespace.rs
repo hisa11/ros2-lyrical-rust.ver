@@ -29,7 +29,7 @@ impl namespace_tracker_t {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn add_name_to_ns(
+pub unsafe extern "C-unwind" fn add_name_to_ns(
     ns_tracker: *mut namespace_tracker_t,
     name: *const c_char,
     namespace_type: namespace_type_t,
@@ -70,7 +70,7 @@ pub unsafe extern "C" fn add_name_to_ns(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rem_name_from_ns(
+pub unsafe extern "C-unwind" fn rem_name_from_ns(
     ns_tracker: *mut namespace_tracker_t,
     namespace_type: namespace_type_t,
     allocator: rcutils_allocator_t,
@@ -96,7 +96,7 @@ pub unsafe extern "C" fn rem_name_from_ns(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn replace_ns(
+pub unsafe extern "C-unwind" fn replace_ns(
     ns_tracker: *mut namespace_tracker_t,
     new_ns: *mut c_char,
     new_ns_count: u32,

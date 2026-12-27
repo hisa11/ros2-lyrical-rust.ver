@@ -25,7 +25,7 @@ const SUBSCRIPTION_EVENTS: [rmw_event_type_t; 6] = [
 ];
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcl_get_zero_initialized_event() -> rcl_event_t {
+pub extern "C-unwind" fn rcl_get_zero_initialized_event() -> rcl_event_t {
     rcl_event_t { r#impl: null_mut() }
 }
 
@@ -56,7 +56,7 @@ unsafe fn init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_publisher_event_init(
+pub unsafe extern "C-unwind" fn rcl_publisher_event_init(
     event: *mut rcl_event_t,
     publisher: *const rcl_publisher_t,
     event_type: rcl_publisher_event_type_t,
@@ -76,7 +76,7 @@ pub unsafe extern "C" fn rcl_publisher_event_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_subscription_event_init(
+pub unsafe extern "C-unwind" fn rcl_subscription_event_init(
     event: *mut rcl_event_t,
     subscription: *const rcl_subscription_t,
     event_type: rcl_subscription_event_type_t,
@@ -100,7 +100,7 @@ pub unsafe extern "C" fn rcl_subscription_event_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_take_event(
+pub unsafe extern "C-unwind" fn rcl_take_event(
     event: *const rcl_event_t,
     event_info: *mut c_void,
 ) -> rcl_ret_t {
@@ -123,7 +123,7 @@ pub unsafe extern "C" fn rcl_take_event(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_event_fini(event: *mut rcl_event_t) -> rcl_ret_t {
+pub unsafe extern "C-unwind" fn rcl_event_fini(event: *mut rcl_event_t) -> rcl_ret_t {
     check_arg!(event, RCL_RET_EVENT_INVALID);
     debug!(rcl_event_fini, c"Finalizing event");
     let mut result = RCL_RET_OK;
@@ -143,7 +143,9 @@ pub unsafe extern "C" fn rcl_event_fini(event: *mut rcl_event_t) -> rcl_ret_t {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_event_get_rmw_handle(event: *const rcl_event_t) -> *mut rmw_event_t {
+pub unsafe extern "C-unwind" fn rcl_event_get_rmw_handle(
+    event: *const rcl_event_t,
+) -> *mut rmw_event_t {
     if !rcl_event_is_valid(event) {
         return null_mut();
     }
@@ -151,7 +153,7 @@ pub unsafe extern "C" fn rcl_event_get_rmw_handle(event: *const rcl_event_t) -> 
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_event_is_valid(event: *const rcl_event_t) -> bool {
+pub unsafe extern "C-unwind" fn rcl_event_is_valid(event: *const rcl_event_t) -> bool {
     check_null_msg!(event, c"event pointer is invalid", false);
     let implementation = (*event).r#impl;
     check_null_msg!(implementation, c"event's implementation is invalid", false);
@@ -164,7 +166,7 @@ pub unsafe extern "C" fn rcl_event_is_valid(event: *const rcl_event_t) -> bool {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcl_event_set_callback(
+pub unsafe extern "C-unwind" fn rcl_event_set_callback(
     event: *const rcl_event_t,
     callback: rcl_event_callback_t,
     user_data: *const c_void,

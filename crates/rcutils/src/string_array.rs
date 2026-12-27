@@ -5,12 +5,12 @@ use ros2_abi::rcutils::*;
 use ros2_abi::{can_return_with, check_allocator, check_null_msg, set_error};
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rcutils_get_zero_initialized_string_array() -> rcutils_string_array_t {
+pub extern "C-unwind" fn rcutils_get_zero_initialized_string_array() -> rcutils_string_array_t {
     rcutils_string_array_t::ZERO
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_string_array_init(
+pub unsafe extern "C-unwind" fn rcutils_string_array_init(
     string_array: *mut rcutils_string_array_t,
     size: usize,
     allocator: *const rcutils_allocator_t,
@@ -32,7 +32,7 @@ pub unsafe extern "C" fn rcutils_string_array_init(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_string_array_fini(
+pub unsafe extern "C-unwind" fn rcutils_string_array_fini(
     string_array: *mut rcutils_string_array_t,
 ) -> rcutils_ret_t {
     can_return_with!(RCUTILS_RET_INVALID_ARGUMENT);
@@ -52,7 +52,7 @@ pub unsafe extern "C" fn rcutils_string_array_fini(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_string_array_cmp(
+pub unsafe extern "C-unwind" fn rcutils_string_array_cmp(
     lhs: *const rcutils_string_array_t,
     rhs: *const rcutils_string_array_t,
     res: *mut c_int,
@@ -80,7 +80,7 @@ pub unsafe extern "C" fn rcutils_string_array_cmp(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_string_array_resize(
+pub unsafe extern "C-unwind" fn rcutils_string_array_resize(
     string_array: *mut rcutils_string_array_t,
     new_size: usize,
 ) -> rcutils_ret_t {
@@ -127,7 +127,7 @@ pub unsafe extern "C" fn rcutils_string_array_resize(
 
 /// nullは末尾に並べる。
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rcutils_string_array_sort_compare(
+pub unsafe extern "C-unwind" fn rcutils_string_array_sort_compare(
     lhs: *const c_void,
     rhs: *const c_void,
 ) -> c_int {

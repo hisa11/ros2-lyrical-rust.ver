@@ -31,14 +31,14 @@ pub type rcl_network_flow_endpoint_array_t = rmw_network_flow_endpoint_array_t;
 pub type rcl_time_point_value_t = rcutils_time_point_value_t;
 pub type rcl_duration_value_t = rcutils_duration_value_t;
 pub type rcl_jump_callback_t = Option<
-    unsafe extern "C" fn(
+    unsafe extern "C-unwind" fn(
         time_jump: *const rcl_time_jump_t,
         before_jump: bool,
         user_data: *mut c_void,
     ),
 >;
 pub type rcl_timer_callback_t = Option<
-    unsafe extern "C" fn(timer: *mut rcl_timer_t, last_call_time: i64, callback_data: usize),
+    unsafe extern "C-unwind" fn(timer: *mut rcl_timer_t, last_call_time: i64, callback_data: usize),
 >;
 pub const RCL_DEFAULT_DOMAIN_ID: usize = RMW_DEFAULT_DOMAIN_ID;
 
@@ -319,7 +319,10 @@ pub struct rcl_clock_t {
     pub jump_callbacks: *mut rcl_jump_callback_info_t,
     pub num_jump_callbacks: usize,
     pub get_now: Option<
-        unsafe extern "C" fn(data: *mut c_void, now: *mut rcl_time_point_value_t) -> rcl_ret_t,
+        unsafe extern "C-unwind" fn(
+            data: *mut c_void,
+            now: *mut rcl_time_point_value_t,
+        ) -> rcl_ret_t,
     >,
     pub data: *mut c_void,
     pub allocator: rcl_allocator_t,
@@ -443,7 +446,7 @@ pub struct rcl_wait_set_t {
     pub r#impl: *mut rcl_wait_set_impl_t,
 }
 
-unsafe extern "C" {
+unsafe extern "C-unwind" {
     pub static RCL_DOMAIN_ID_ENV_VAR: *const c_char;
     pub static RCL_DISABLE_LOANED_MESSAGES_ENV_VAR: *const c_char;
     // arguments.h

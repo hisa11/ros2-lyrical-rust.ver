@@ -8,13 +8,13 @@ use ros2_abi::rmw::*;
 macro_rules! policy_strings {
     ($($to_str:ident, $from_str:ident: $ty:ty, $unknown:ident { $($value:ident = $name:literal,)* })*) => {$(
         #[unsafe(no_mangle)]
-        pub extern "C" fn $to_str(value: $ty) -> *const c_char {
+        pub extern "C-unwind" fn $to_str(value: $ty) -> *const c_char {
             const NAMES: &[(c_uint, &CStr)] = &[$(($value, $name)),*];
             NAMES.iter().find(|(v, _)| *v == value).map_or(null(), |(_, name)| name.as_ptr())
         }
 
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $from_str(str: *const c_char) -> $ty {
+        pub unsafe extern "C-unwind" fn $from_str(str: *const c_char) -> $ty {
             check_arg!(str, $unknown);
             let str = CStr::from_ptr(str);
             $(if str == $name { return $value; })*

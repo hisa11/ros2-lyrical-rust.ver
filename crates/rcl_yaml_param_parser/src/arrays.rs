@@ -47,7 +47,7 @@ unsafe fn append<T: Copy>(
 macro_rules! add_val_to_arr {
     ($name:ident, $array:ty, $value:ty) => {
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $name(
+        pub unsafe extern "C-unwind" fn $name(
             val_array: *mut $array,
             value: *mut $value,
             allocator: rcutils_allocator_t,
@@ -64,7 +64,7 @@ add_val_to_arr!(add_val_to_int_arr, rcl_int64_array_t, i64);
 add_val_to_arr!(add_val_to_double_arr, rcl_double_array_t, f64);
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn add_val_to_string_arr(
+pub unsafe extern "C-unwind" fn add_val_to_string_arr(
     val_array: *mut rcutils_string_array_t,
     value: *mut c_char,
     allocator: rcutils_allocator_t,
