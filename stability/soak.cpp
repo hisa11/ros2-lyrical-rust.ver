@@ -12,6 +12,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <string>
 #include <thread>
@@ -231,6 +232,13 @@ static void run_robot(double seconds)
         RCLCPP_DEBUG(node->get_logger(), "not shown %lu", logged.load());
         logged++;
       });
+
+  // PARTS="service log" のように挙げると、それだけを動かす。増え続けるものがあるとき、どの操作かを切り分ける。
+  if (const char * parts = std::getenv("PARTS")) {
+    std::pair<const char *, rclcpp::TimerBase::SharedPtr> all[] = {
+      {"command", control}, {"service", caller}, {"action", planner}, {"parameter", tuner}, {"log", logger}};
+    for (auto & [name, timer] : all) {if (!std::strstr(parts, name)) {timer->cancel();}}
+  }
 
   std::atomic<bool> running{true};
   std::thread churn([&]() {

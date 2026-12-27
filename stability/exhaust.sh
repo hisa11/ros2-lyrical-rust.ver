@@ -25,8 +25,8 @@ one() {
     "$(sed -n '/^== trace/,$p' "$log.err" | grep -aoE 'lib[a-z_+]+\.so' | grep -vE '^lib(c|gcc_s)\.so' | uniq | head -n 4 | tr '\n' ' ')"
 }
 number=20
-for ((i = 0; i < ${1:-8}; i += 2)); do
-  for which in c rust c rust; do
+for ((i = 0; i < ${1:-8}; i += 4)); do
+  for which in c rust c rust c rust c rust; do
     one $which $number &
     number=$((number + 1))
   done
