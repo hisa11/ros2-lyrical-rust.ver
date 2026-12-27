@@ -21,6 +21,8 @@ description: ROS 2 のCライブラリを ABI互換の Rust cdylib に移植・�
   - 外の関数を呼ぶ間に持つもの（ロック、使用中の印、借りた領域）は、必ず `Drop` で返す型にする。呼び出しのあとに手で戻す書き方はしない。
   - libc に渡す関数（`pthread_atfork` のハンドラ）と `.init_array` の関数だけは `extern "C"` のまま。
   - `stability/exception.sh` で確かめる。
+- Rust の `Vec` や `String` は、伸ばせないとプロセスごと abort する。使用中に通る経路では、失敗を返せる所（初期化・登録）で `try_reserve` し、あとは伸ばさない。
+- 他のスレッドを待つ処理には、待つ相手が自分自身（割り込んだシグナルハンドラ、戻ってきたコールバック）だったときの出口を付ける。
 - Rust自身のパニックは起こさない。`unwrap` や添字アクセスをC入力に対して使わない。`tools/panic_sites.py --check` が、出来上がった `.so` に残るパニックの入口を数える。増えたら消すか、起きない理由を `tools/panic_sites.txt` に書く。
 - `thread_local!` は `const` 初期化かつ Drop なしの型だけ。プロセス終了時や dlclose 後にもログが呼ばれる。
 - 可変長引数は `args: ...`（Rust 1.99以降）。`va_list*` は `*mut VaList`。

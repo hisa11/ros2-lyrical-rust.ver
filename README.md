@@ -65,10 +65,10 @@ C版（apt の公式バイナリ）を正解とし、同じテストバイナリ
 | 公開シンボル・SONAME・依存（`tools/abi_check.sh`） | — | 9ライブラリとも一致（意図して外した11個は DEVIATIONS.md） |
 | 構造体の大きさと配置（`tools/layout_check.sh`） | — | 155構造体・569フィールドが一致 |
 | 9ライブラリ自身の上流テスト（`tools/conformance.sh`） | 2496 通過 | 2496 通過 |
-| rclcpp・rclcpp_action の上流テスト | 1580 通過 | 1577 通過、2 失敗（下の競合）、3 は集計の外（単独の実行で通過） |
+| rclcpp・rclcpp_action の上流テスト | 1579 通過 | 1577 通過、2 失敗（1つのテストで、下の競合） |
 | rclpy の上流テスト（`tools/pytest_upstream.sh`） | 710 通過、2 失敗 | 710 通過、2 失敗（C版と同じ `test_destruction_order`） |
 | ros2cli の上流テスト（12パッケージ） | 187 通過、2 失敗 | 187 通過、2 失敗（C版と同じ。テストが pytest 自身の引数を読むため） |
-| 不具合の再現（`tools/regress.sh`） | 57項目中 50項目が失敗 | 57項目とも正常 |
+| 不具合の再現（`tools/regress.sh`） | 58項目中 50項目が失敗 | 58項目とも正常 |
 | 混在した通信（`tools/integration.sh`。3 RMW × 11シナリオ × Rust同士・C→Rust・Rust→C） | — | 99通りとも正常 |
 | 乱数入力でC版と比較（`tools/fuzz.sh`。YAML 約300万件とトピック名） | — | 差は意図した修正だけ。異常終了0 |
 
@@ -77,7 +77,7 @@ C版（apt の公式バイナリ）を正解とし、同じテストバイナリ
 次の不安定さは上流にもあり、C版でも同じくらいの率で起きる。
 
 - rclcpp の `test_time_source` と `test_time` がまれに終わらない。`TimeSource::destroy_clock_sub()` の `cancel()` が、別スレッドの `spin()` より先に呼ばれると取り消しが失われる。`test_time` の該当項目は C版 6/240、Rust版 9/240。
-- rclcpp の `test_executors_busy_waiting` がまれに失敗する。条件なしの `cv.wait_for` が、先に来た通知を逃す。C版 15/160、Rust版 18/160。
+- rclcpp の `test_executors_busy_waiting` がまれに失敗する。条件なしの `cv.wait_for` が、先に来た通知を逃す。繰り返すと C版 43/180、Rust版 33/180。
 - Cyclone DDS で、同じ型のパブリッシャを複数のスレッドから作り壊しすると落ちることがある。
 
 ## 性能
