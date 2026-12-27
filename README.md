@@ -76,8 +76,8 @@ C版（apt の公式バイナリ）を正解とし、同じテストバイナリ
 
 次の不安定さは上流にもあり、C版でも同じくらいの率で起きる。
 
-- rclcpp の `test_time_source` と `test_time` がまれに終わらない。`TimeSource::destroy_clock_sub()` の `cancel()` が、別スレッドの `spin()` より先に呼ばれると取り消しが失われる。`test_time` の該当項目は C版 6/240、Rust版 9/240。
-- rclcpp の `test_executors_busy_waiting` がまれに失敗する。条件なしの `cv.wait_for` が、先に来た通知を逃す。繰り返すと C版 43/180、Rust版 33/180。
+- rclcpp の `test_time_source` と `test_time` がまれに終わらない。`TimeSource::destroy_clock_sub()` の `cancel()` が、別スレッドの `spin()` より先に呼ばれると取り消しが失われる。`test_time_source` は C版 10/30、Rust版 12/30（他の試験と同時に動かしたとき）、`test_time` の該当項目は C版 6/240、Rust版 9/240。
+- rclcpp の `test_executors_busy_waiting` がまれに失敗する。条件なしの `cv.wait_for` が、先に来た通知を逃す。繰り返すと C版 54/240、Rust版 52/240。
 - Cyclone DDS で、同じ型のパブリッシャを複数のスレッドから作り壊しすると落ちることがある。
 
 ## 性能
