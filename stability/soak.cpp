@@ -62,6 +62,18 @@ static long rss_kb()
 }
 
 // 前回の報告からの最大値
+// 例外を数えて続ける。落ちるか続くかではなく、外乱が去ったあとに元へ戻るかを見たいとき
+static std::atomic<unsigned long> errors{0};
+template<typename F>
+static void guarded(F && action)
+{
+  try {
+    action();
+  } catch (const std::exception & e) {
+    if (errors++ % 100 == 0) {std::fprintf(stderr, "caught: %s\n", e.what());}
+  }
+}
+
 struct Worst
 {
   std::atomic<int64_t> value{0};
@@ -109,7 +121,7 @@ static void run_peer(double seconds)
   auto end = Clock::now() + std::chrono::duration<double>(seconds);
   int64_t start = now_ns(), next = start;
   while (rclcpp::ok() && Clock::now() < end) {
-    executor.spin_once(100ms);
+    guarded([&]() {executor.spin_once(100ms);});
     if (now_ns() >= next) {
       std::printf(
         "peer t=%.0f rss=%ld heap=%zu fd=%ld threads=%ld\n", (now_ns() - start) / 1e9, rss_kb(),
@@ -223,7 +235,7 @@ static void run_robot(double seconds)
   std::atomic<bool> running{true};
   std::thread churn([&]() {
       while (running && churn_rate > 0) {
-        churn_once(churned++);
+        guarded([&]() {churn_once(churned++);});
         std::this_thread::sleep_for(std::chrono::duration<double>(1 / churn_rate));
       }
     });
@@ -231,10 +243,11 @@ static void run_robot(double seconds)
   auto report = [&]() {
       std::printf(
         "robot t=%.0f rss=%ld heap=%zu fd=%ld threads=%ld sent=%lu echoed=%lu lost=%lu service=%lu/%lu "
-        "action=%lu/%lu log=%lu churn=%lu late_us=%.0f rtt_us=%.0f\n",
+        "action=%lu/%lu log=%lu churn=%lu late_us=%.0f rtt_us=%.0f errors=%lu\n",
         (now_ns() - start) / 1e9, rss_kb(), mallinfo2().uordblks / 1024, entries("/proc/self/fd"),
         entries("/proc/self/task"), sent.load(), echoed.load(), lost.load(), answered.load(), requested.load(),
-        results.load(), goals.load(), logged.load(), churned.load(), late.take_us(), round_trip.take_us());
+        results.load(), goals.load(), logged.load(), churned.load(), late.take_us(), round_trip.take_us(),
+        errors.load());
       std::fflush(stdout);
     };
   auto reporter = node->create_wall_timer(
@@ -243,7 +256,7 @@ static void run_robot(double seconds)
   rclcpp::executors::SingleThreadedExecutor executor;
   executor.add_node(node);
   auto end = Clock::now() + std::chrono::duration<double>(seconds);
-  while (rclcpp::ok() && Clock::now() < end) {executor.spin_once(100ms);}
+  while (rclcpp::ok() && Clock::now() < end) {guarded([&]() {executor.spin_once(100ms);});}
   report();
   running = false;
   churn.join();
