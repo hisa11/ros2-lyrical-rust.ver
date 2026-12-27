@@ -28,8 +28,15 @@ tools/abi_check.sh [lib.so]   # 公開シンボル・SONAME・依存をaptの実
 tools/layout_check.sh [mod]   # ros2-abi の構造体を実物のヘッダと比較
 tools/conformance.sh <pkg>    # 上流テストをC版とRust版で実行して差分を出す
 tools/hybrid.sh <pkg> <mod..> # 挙げたモジュールだけRust、残りはCの .so を作ってテスト（移植の途中で使う）
+tools/regress.sh <pkg>        # regress/<pkg>.c。上流の不具合の再現をC版とRust版で並べる
+tools/fuzz.sh <names|yaml>    # C版とRust版に同じ乱数入力を与えて比べる
+tools/integration.sh          # 公式の rclcpp / rclpy / ros2cli / rosbag2 と 3 RMW で動かす
+tools/pytest_upstream.sh <pkg># 公式の rclpy / ros2xxx のまま、上流の pytest をC版とRust版で比べる
+tools/bench.sh <名前>         # bench/<名前>.c(pp)。C版とRust版を交互に測る（他の作業を止めてから）
 ```
 
 - Rust は 1.99 以上（可変長引数の関数定義を使う）。
 - 上流との違いは全て `docs/DEVIATIONS.md` に書く。
+- ログのマクロ（`log!` `debug!` `log_named!`）の最初の引数は、上流でそのログを出すCの関数名。
+- 上流に無いロックを足したら `at_fork!` で子プロセスに残らないようにする。
 - `target/` は生成物。上流ソースは `target/upstream/`（版は `tools/upstream.lock`）。

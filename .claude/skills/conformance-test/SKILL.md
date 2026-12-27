@@ -9,11 +9,17 @@ description: Rust版ライブラリが本物の ROS 2 Lyrical と同じ挙動か
 1. `tools/dev.sh build` — コンテナ内で全クレートをビルドし `target/overlay/lib` に並べる。
 2. `tools/abi_check.sh`（公開シンボルの過不足、SONAME、依存）と `tools/layout_check.sh`（構造体レイアウト）。
 3. `tools/conformance.sh <package>` — upstream テスト。C版のベースラインとRust版を続けて走らせ、差分を出す。
-4. `tools/integration.sh` — rclcpp / rclpy / ros2cli / rosbag2 を各RMWで動かす。
+4. `tools/regress.sh <package>` と `tools/fuzz.sh <names|yaml>` — 直した不具合の再現と、C版との差分ファズ。
+5. `tools/integration.sh` — rclcpp / rclpy / ros2cli / rosbag2 を各RMWで動かす。
+6. `tools/pytest_upstream.sh <rclpy|ros2xxx>` と `tools/conformance.sh <rclcpp|rclcpp_action>` — 上位の公式テスト。
 
 移植の途中は `tools/hybrid.sh <package> <モジュール...>` を使う。挙げたモジュールだけRust、残りは上流のCのままの `.so` を組み立てて同じテストにかける。1ファイル移すたびに全テストを回せるので、壊したファイルがすぐ分かる。並行に作業するときは `HYBRID=<名前>` で置き場所を分ける。
 
 判定：
 - 合格 = 「C版で通るテストが全てRust版でも通る」。C版でも落ちるものは環境要因として分ける。
 - 落ちたテストを飛ばす・緩める・消すことで緑にしない。upstream がC内部実装（PLT差し替えのモック等）に依存していて原理的に成立しないものだけ、理由つきで `tools/known_differences.txt` に書く。
+- 「1回だけ落ちた」で決めない。落ちたテストだけを、C版とRust版で同じ回数・同じ負荷で繰り返して率を比べる。下の競合はC版でも同じ率で起きる。
+  - rclcpp `test_time_source` / `test_time`：`TimeSource::destroy_clock_sub()` が、スレッドの `spin()` より先に `cancel()` を呼ぶと戻らない。
+  - rclcpp `test_executors_busy_waiting`：条件なしの `cv.wait_for` が、先に来た通知を逃して10秒待つ。
+- 終わらないテストは `gdb -p` でスタックを見る。コンテナの外からは `set sysroot /proc/<pid>/root` が要る。
 - 新しく見つけたバグは、直す前に落ちるテストを書いて落ちることを確認する。

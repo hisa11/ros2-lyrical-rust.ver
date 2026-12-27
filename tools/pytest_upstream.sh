@@ -4,6 +4,7 @@
 #   tools/pytest_upstream.sh ros2topic
 #   VARIANTS=rust FILES="test_node test_timer" tools/pytest_upstream.sh rclpy
 #   DOMAIN_BASE=61 ...   別のパッケージと同時に走らせるとき、ドメインIDをずらす
+#   LIMIT=600 ...        1ファイルの制限時間（秒、既定170）。ros2topic の test_cli と test_bw_delay_hz は170秒では終わらない
 #   ONLY / OVERLAY は tools/conformance.sh と同じ。既定は配布用の target/overlay/lib
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -11,7 +12,7 @@ PKG=${1:?package name}
 SRC=$(ls -d target/upstream/{rclpy,ros2cli}/"$PKG"/test 2>/dev/null | head -1 || true)
 [ -n "$SRC" ] || { echo "no such package: $PKG" >&2; exit 2; }
 tools/dev.sh exec env PKG="$PKG" SRC="$SRC" VARIANTS="${VARIANTS:-c rust}" ONLY="${ONLY:-}" FILES="${FILES:-}" \
-  OVERLAY="/ws/${OVERLAY:-target/overlay/lib}" JOBS="${JOBS:-4}" DOMAIN_BASE="${DOMAIN_BASE:-1}" bash -euc '
+  OVERLAY="/ws/${OVERLAY:-target/overlay/lib}" JOBS="${JOBS:-4}" DOMAIN_BASE="${DOMAIN_BASE:-1}" LIMIT="${LIMIT:-170}" bash -euc '
   base=/ws/target/conformance/$PKG-py; mkdir -p "$base"
   # ros2cli のテストが使うノードとインターフェース
   fixtures=/ws/target/fixtures
@@ -27,7 +28,7 @@ tools/dev.sh exec env PKG="$PKG" SRC="$SRC" VARIANTS="${VARIANTS:-c rust}" ONLY=
   one() {
     IFS=" " read -r id file <<< "$1"
     export ROS_DOMAIN_ID=$((DOMAIN_BASE + id % 60)) ROS_LOG_DIR=$base/ros-log
-    timeout -k 5 170 python3 -m pytest -q -p no:cacheprovider --junitxml="$out/$file.xml" "test/$file.py" \
+    timeout -k 5 "$LIMIT" python3 -m pytest -q -p no:cacheprovider --junitxml="$out/$file.xml" "test/$file.py" \
       > "$out/$file.log" 2>&1
     code=$?
     # 5 は対象のテストが0件
