@@ -132,8 +132,8 @@ static int uptime()
   received = 0;
   std::this_thread::sleep_for(2s);
   auto now = std::chrono::steady_clock::now().time_since_epoch();
-  std::printf("  起動から %.0f 日  2秒間に %s 受信 %d\n",
-    std::chrono::duration<double>(now).count() / 86400, counts.take().c_str(), received.load());
+  std::printf("  起動から %.0f 日  2秒間に steady %d ros %d 受信 %d\n",
+    std::chrono::duration<double>(now).count() / 86400, counts.steady.load(), counts.ros.load(), received.load());
   executor.cancel();
   spinner.join();
   return 0;
