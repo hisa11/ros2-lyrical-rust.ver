@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 #include <rcutils/allocator.h>
 #include <rcutils/error_handling.h>
@@ -73,14 +75,14 @@ static void * count_calloc(size_t n, size_t size, void * state)
   if (pointer) {memset(pointer, 0, n * size);}
   return pointer;
 }
-static rcutils_allocator_t counting(struct counter * c)
+__attribute__((unused)) static rcutils_allocator_t counting(struct counter * c)
 {
   *c = (struct counter) {0, 0, INT64_MAX};
   return (rcutils_allocator_t) {count_alloc, count_free, count_realloc, count_calloc, c};
 }
 
 // 読めないページの直前に置いた領域。1バイトでも先を読むと落ちる。
-static char * before_unmapped_page(size_t size)
+__attribute__((unused)) static char * before_unmapped_page(size_t size)
 {
   long page = sysconf(_SC_PAGESIZE);
   char * pages = mmap(NULL, 2 * page, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);

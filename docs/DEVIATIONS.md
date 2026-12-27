@@ -1,7 +1,7 @@
 # 上流との違い
 
 ここに無い違いはバグとして扱う。「上流」は `tools/upstream.lock` の版。
-外から観測できるものは `tools/regress.sh rcutils` / `tools/regress.sh rcl` でC版とRust版の挙動を並べて確かめられる。
+外から観測できるものは `tools/regress.sh <rcutils | rmw | rcl>` でC版とRust版の挙動を並べて確かめられる。
 
 ## 全体
 - エラー文の末尾に付く `, at <ファイル>:<行>` はRust側の位置になる。
@@ -73,6 +73,38 @@
 ### 挙動は同じで中身が違うもの
 - 型記述の列に要素を足すとき、空きがあれば使う。`capacity` は必ずしも1ずつ増えない。
 
+## librmw.so
+
+### 直したバグ
+| 箇所 | 上流 | こちら |
+|---|---|---|
+| `rmw_validate_namespace_with_size` | 渡した長さを無視して終端まで読む（`"/ok/bad-part"` を長さ3で渡すと不正と判定する） | 渡された長さだけを調べる |
+| `rmw_service_endpoint_info_set_gids` で `size` が16未満 | 1件につき必ず16バイト読み、入力の外を読む | `size` バイトだけ読み、残りは0（並びの間隔は同じ16バイト） |
+| `rmw_service_endpoint_info_set_gids` / `rmw_topic_endpoint_info_set_gid` / `rmw_service_endpoint_info_set_qos_profiles` に、値やアロケータとしてnull | 落ちる | `RMW_RET_INVALID_ARGUMENT` |
+| `rmw_subscription_content_filter_options_set` / `_copy` に自分自身の値を渡す | 解放してから読む | 先に複製する |
+| `rmw_message_sequence_fini` / `rmw_message_info_sequence_fini` で、`data` があり `capacity` が0 | `assert` で終了する | 解放する |
+| 要素数×要素サイズの桁あふれ（メッセージ列、エンドポイント情報の配列） | 小さく確保して成功を返す。範囲外に書くこともある | `RMW_RET_BAD_ALLOC` |
+
+### 直していない上流の不具合
+結果が利用者から見えるので、上流に合わせている。
+- 名前が長すぎるときの文に、`'RMW_NAMESPACE_MAX_NAME_LENGTH'` のようなマクロ名がそのまま出る。
+- エンドポイント情報の設定関数を2回呼ぶと、前の値が漏れる。
+
+## librmw_implementation.so
+
+### 公開しないシンボル
+- C++の型情報（`std::shared_ptr` と `std::mutex` の内部クラス、6個）。必要な `.so` は自分の分を持っている。
+
+### 直したバグ
+| 箇所 | 上流 | こちら |
+|---|---|---|
+| 最初の `rmw_*` を複数のスレッドから同時に呼ぶ | 排他なしで読み込み、まれに異常終了する | atomicで1つに決める |
+| RMWを読み込めないときの `rmw_init` | 関数の数だけ読み込みを繰り返し、標準エラーに千行以上の警告を出す | 1回だけ試す。戻り値と最後のエラー文は同じ |
+| プロセスの終了時 | RMWの `.so` を `dlclose` する | 読み込んだままにする |
+
+### 挙動は同じで中身が違うもの
+- `ament_index_cpp`・`rcpputils`・`libstdc++` に依存しない。
+
 ## librcl.so
 
 ### 直したバグ
@@ -98,6 +130,21 @@
 | `rcl_get_secure_root` に空の名前 | 終端の次から読む | 見つからない扱い |
 | `rcl_lexer_lookahead2_get_text` に未初期化の値、`argv` の途中にnull | nullを読む | null / `RCL_RET_INVALID_ARGUMENT` |
 | `rcl_node_resolve_name` の後始末の失敗 | 結果を書いたあとにエラーを返し、文字列が漏れる | 解放してから返す |
+| `rcl_wait_for_publishers` / `_subscribers` など | 1回起きると、待つ対象が wait set から外れたままになる。0.6秒でそろっても期限（3秒など）まで戻らない | 待つたびに入れ直す |
+| `rcl_calculate_type_hash` に不正なUTF-8を含む型 | 計算していないハッシュを返して成功扱い | `RCL_RET_ERROR` |
+| `/rosout` のパブリッシャを破棄している途中のログ（名前が `rcl` のノードなど。1スレッドでも起きる） | 解放済みのパブリッシャを使う | 表から外してから破棄する |
+| `/rosout` のパブリッシャの破棄に失敗したあとのログ | 同上 | 失敗しても表から外す。戻り値は同じ |
+| 同じ名前のノード2つのうち、あとから作ったほうを先に終える | 先のノードの `/rosout` パブリッシャが残り続ける | 持ち主のノードと一緒に破棄する |
+| 子ロガーを残したままノードを終える | 子ロガーの名前が漏れる | 解放する |
+| `rcl_logging_rosout_add_sublogger` の確保失敗 | 解放済みの名前を表に残して成功を返す | `RCL_RET_BAD_ALLOC`。表は元のまま |
+| ログの出力と、ノードの終了・子ロガーの増減・`rcl_logging_fini` が並行 | 呼び出し側が全体を排他していないと落ちる | 内部で守る |
+| 1つのノードの端点を複数のスレッドで作る・壊す | 型の登録数が狂い、破棄が失敗することがある | 型の一覧をロックで守る |
+| `rcl_logging_configure` に初期化していない引数 | nullを読む | `RCL_RET_INVALID_ARGUMENT` |
+| `rcl_init` に、enclaveを設定済みのオプション | 複製したenclaveが漏れる | 解放する |
+| `rcl_init_options_fini` のあと、`rcl_init_options_init` の途中失敗のあと | `impl` が解放済みの領域を指す | null |
+| `ROS_DOMAIN_ID` の読み取り | 前の `errno` の影響を受ける | 先に `errno` を消す |
+| `rcl_node_fini` で引数の解放に失敗 | 途中で戻り、半分解放された状態で残る | 最後まで解放してからエラーを返す |
+| 発見オプション・型記述の変換・型の登録・動的メッセージ型の途中失敗 | 作りかけの領域が漏れる。型の登録では使用中の型記述まで解放する | 作った分だけ解放する |
 
 ### 挙動は同じで中身が違うもの
 - `rcl_wait` が戻るときの「呼ぶ時刻になったか」の判定は、同じ時計のタイマーが並んでいるあいだ、時刻を1回だけ取る（上流はタイマーごと）。
@@ -109,3 +156,28 @@
 - `~a` のような2文字の名前が有効と判定される。
 - `rcl_arguments_copy` はログ関係の設定を写さない。
 - 自分自身を含む置換（`{"a": "{a}"}`）は終わらない。
+- `rcl_logging_configure` は `/rosout` の初期化に失敗しても、そのあとの処理の結果を返す。
+- 同じ名前のノードが2つあると、あとから作ったほうのログも先のノードのパブリッシャから出る。
+- `rcl_logging_fini` を2つのスレッドから同時に呼ぶのは、上流と同じく守られない。
+
+## librcl_lifecycle.so
+
+### 直したバグ
+| 箇所 | 上流 | こちら |
+|---|---|---|
+| 遷移を登録したあとの `rcl_lifecycle_register_state` | 状態の配列が動いても、遷移の `start` / `goal` が前の領域を指し続ける | 新しい領域に付け替える |
+| `rcl_lifecycle_register_transition` の途中の確保失敗 | 片方の表にだけ残り、やり直すと重複する | どちらにも載せない |
+| `rcl_lifecycle_transition_fini` で `start` と `goal` が同じ | 二重解放 | 1回だけ解放する |
+| `rcl_lifecycle_state_machine_fini` のあと、または既定の初期化の失敗のあと | `current_state` が解放済みの領域を指す | null。次の遷移は `Transition is not registered.` |
+| `state_machine_init` / `_fini` / `_is_initialized`、`init_default_state_machine`、`rcl_print_state_machine`、ラベルでの検索、`register_transition` にnull | 落ちる | エラーを返す（検索は一致なし） |
+
+### 挙動は同じで中身が違うもの
+- 既定の状態と遷移は表から登録する。順序と確保の回数は同じ。
+
+### 直していない上流の不具合
+結果が利用者から見えるので、上流に合わせている。
+- 初期化済みの機械に `state_machine_init` を再び呼ぶと、エラーを返したうえで、動いていた通知用のパブリッシャも終わらせる。
+- 遷移の通知に失敗しても `current_state` は進んだまま。
+
+## librcl_logging_interface.so
+違いは無い。

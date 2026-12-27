@@ -1,12 +1,17 @@
 // 上流にある不具合の再現。docs/DEVIATIONS.md の「直したバグ」のうち、外から観測できるものを1つずつ試す。
 // 使い方: rcl <項目名>   直っていれば "ok"、上流の不具合が出れば "bug: ..." を出す（クラッシュもありうる）。
-// libs: -lrcl -lrcutils -lrmw -lrcl_yaml_param_parser
+// libs: -lrcl -lrcutils -lrmw -lrcl_yaml_param_parser -lrcl_interfaces__rosidl_generator_c -lrcl_interfaces__rosidl_typesupport_c
 #include <rcl/rcl.h>
 #include <rcl/arguments.h>
 #include <rcl/error_handling.h>
 #include <rcl/expand_topic_name.h>
+#include <rcl/graph.h>
 #include <rcl/log_level.h>
+#include <rcl/logging.h>
+#include <rcl/logging_rosout.h>
 #include <rcl/security.h>
+#include <rcl_interfaces/msg/log.h>
+#include <rcutils/logging_macros.h>
 #include "common.h"
 
 static rcl_context_t context;
@@ -204,6 +209,143 @@ static void arguments_copy_out_of_memory(void)
   }
 }
 
+static rcl_node_t make_node(const char * name)
+{
+  rcl_node_t node = rcl_get_zero_initialized_node();
+  rcl_node_options_t options = rcl_node_get_default_options();
+  OK(rcl_node_init(&node, name, "", &context, &options));
+  return node;
+}
+
+static rcl_publisher_t late_publishers[2];
+static void * publish_late(void * node)
+{
+  for (int i = 0; i < 2; i++) {
+    usleep(300000);
+    rcl_publisher_options_t options = rcl_publisher_get_default_options();
+    late_publishers[i] = rcl_get_zero_initialized_publisher();
+    OK(rcl_publisher_init(
+        &late_publishers[i], node, ROSIDL_GET_MSG_TYPE_SUPPORT(rcl_interfaces, msg, Log),
+        "/late", &options));
+  }
+  return NULL;
+}
+
+static void wait_for_publishers(void)
+{
+  rcl_node_t node = make_node("waiting");
+  rcl_allocator_t allocator = rcl_get_default_allocator();
+  pthread_t thread;
+  pthread_create(&thread, NULL, publish_late, &node);
+  struct timespec start, end;
+  bool success = false;
+  clock_gettime(CLOCK_MONOTONIC, &start);
+  OK(rcl_wait_for_publishers(&node, &allocator, "/late", 2, RCUTILS_S_TO_NS(3), &success));
+  clock_gettime(CLOCK_MONOTONIC, &end);
+  pthread_join(thread, NULL);
+  double seconds = end.tv_sec - start.tv_sec + (end.tv_nsec - start.tv_nsec) * 1e-9;
+  if (success && seconds < 2) {puts("ok");} else {
+    printf("bug: publishers were ready at 0.6 s, returned after %.1f s\n", seconds);
+  }
+}
+
+static void init_options_after_fini(void)
+{
+  rcl_init_options_t options = rcl_get_zero_initialized_init_options();
+  OK(rcl_init_options_init(&options, rcl_get_default_allocator()));
+  OK(rcl_init_options_fini(&options));
+  puts(options.impl ? "bug: impl points to freed memory" : "ok");
+}
+
+static void enclave_in_options(void)
+{
+  struct counter counter;
+  rcl_allocator_t allocator = counting(&counter);
+  rcl_init_options_t options = rcl_get_zero_initialized_init_options();
+  OK(rcl_init_options_init(&options, allocator));
+  rmw_init_options_t * rmw_options = rcl_init_options_get_rmw_init_options(&options);
+  rmw_options->enclave = allocator.allocate(32, allocator.state);
+  strcpy(rmw_options->enclave, "/some/enclave");
+  rcl_context_t other = rcl_get_zero_initialized_context();
+  OK(rcl_init(0, NULL, &options, &other));
+  OK(rcl_shutdown(&other));
+  OK(rcl_context_fini(&other));
+  OK(rcl_init_options_fini(&options));
+  if (counter.live == 0) {puts("ok");} else {printf("bug: %ld blocks leaked\n", counter.live);}
+}
+
+static void configure_with_empty_arguments(void)
+{
+  rcl_arguments_t arguments = rcl_get_zero_initialized_arguments();
+  rcl_allocator_t allocator = rcl_get_default_allocator();
+  rcl_ret_t ret = rcl_logging_configure(&arguments, &allocator);
+  puts(ret == RCL_RET_INVALID_ARGUMENT ? "ok" : "bug: accepted");
+}
+
+static void rosout_same_node_name(void)
+{
+  rcl_allocator_t allocator = rcl_get_default_allocator();
+  OK(rcl_logging_configure(&context.global_arguments, &allocator));
+  rcl_node_t first = make_node("same"), second = make_node("same");
+  OK(rcl_logging_rosout_init_publisher_for_node(&first));
+  OK(rcl_logging_rosout_init_publisher_for_node(&second));
+  OK(rcl_logging_rosout_fini_publisher_for_node(&second));
+  OK(rcl_logging_rosout_fini_publisher_for_node(&first));
+  size_t left = 0;
+  OK(rcl_count_publishers(&first, "/rosout", &left));
+  if (left == 0) {puts("ok");} else {printf("bug: %zu publishers left on /rosout\n", left);}
+}
+
+// rcl 自身のデバッグログが、破棄している途中のパブリッシャに流れる。
+static void rosout_node_named_rcl(void)
+{
+  rcl_allocator_t allocator = rcl_get_default_allocator();
+  OK(rcl_logging_configure(&context.global_arguments, &allocator));
+  OK(rcutils_logging_set_logger_level("rcl", RCUTILS_LOG_SEVERITY_DEBUG));
+  for (int i = 0; i < 10; i++) {
+    rcl_node_t node = make_node("rcl");
+    OK(rcl_logging_rosout_init_publisher_for_node(&node));
+    OK(rcl_logging_rosout_add_sublogger("rcl", "child"));
+    RCUTILS_LOG_INFO_NAMED("rcl.child", "hello");
+    OK(rcl_logging_rosout_fini_publisher_for_node(&node));
+    OK(rcl_node_fini(&node));
+  }
+  puts("ok");
+}
+
+static volatile bool stop_logging;
+static void * keep_logging(void * unused)
+{
+  (void)unused;
+  while (!stop_logging) {RCUTILS_LOG_INFO_NAMED("race.child3", "hello");}
+  return NULL;
+}
+
+// rclcpp と rclpy は全体を mutex で囲むが、C API を直接使う側や両者の同居では囲まれない。
+static void rosout_while_logging(void)
+{
+  rcl_allocator_t allocator = rcl_get_default_allocator();
+  OK(rcl_logging_configure(&context.global_arguments, &allocator));
+  rcl_node_t node = make_node("race");
+  OK(rcl_logging_rosout_init_publisher_for_node(&node));
+  pthread_t threads[3];
+  for (int i = 0; i < 3; i++) {pthread_create(&threads[i], NULL, keep_logging, NULL);}
+  char name[16];
+  for (int round = 0; round < 300; round++) {
+    for (int i = 0; i < 32; i++) {
+      snprintf(name, sizeof(name), "child%d", i);
+      OK(rcl_logging_rosout_add_sublogger("race", name));
+    }
+    for (int i = 0; i < 32; i++) {
+      snprintf(name, sizeof(name), "child%d", i);
+      OK(rcl_logging_rosout_remove_sublogger("race", name));
+    }
+  }
+  stop_logging = true;
+  for (int i = 0; i < 3; i++) {pthread_join(threads[i], NULL);}
+  puts("ok");
+}
+
 static const case_t CASES[] = {
   {"timer_max_period", timer_max_period},
   {"repeated_wait", repeated_wait},
@@ -217,6 +359,13 @@ static const case_t CASES[] = {
   {"empty_enclave", empty_enclave},
   {"brace_in_substitution", brace_in_substitution},
   {"arguments_copy_out_of_memory", arguments_copy_out_of_memory},
+  {"wait_for_publishers", wait_for_publishers},
+  {"init_options_after_fini", init_options_after_fini},
+  {"enclave_in_options", enclave_in_options},
+  {"configure_with_empty_arguments", configure_with_empty_arguments},
+  {"rosout_same_node_name", rosout_same_node_name},
+  {"rosout_node_named_rcl", rosout_node_named_rcl},
+  {"rosout_while_logging", rosout_while_logging},
 };
 
 int main(int argc, char ** argv)

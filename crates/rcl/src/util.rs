@@ -143,7 +143,6 @@ pub fn yes_no(value: bool) -> *const core::ffi::c_char {
     if value { c"true".as_ptr() } else { c"false".as_ptr() }
 }
 
-
 /// `RCUTILS_LOGGING_AUTOINIT_WITH_ALLOCATOR`
 pub unsafe fn autoinit_logging(allocator: rcl_allocator_t) {
     use core::sync::atomic::Ordering;
@@ -204,39 +203,6 @@ impl Drop for TypeCacheGuard {
     fn drop(&mut self) {
         // SAFETY: このスレッドが `lock_type_cache` で取ったもの。
         unsafe { ros2_abi::libc::pthread_mutex_unlock(TYPE_CACHE.0.get()) };
-    }
-}
-
-/// 使用中の対象と、使っているスレッドの一覧。ロックの中に置く。
-///
-/// ログの出力先は、ロックを持ったまま呼ぶと固まりうる（パブリッシュの中からログが出て、同じ
-/// ハンドラに戻ってくる）。そこで使う前にここへ書いてロックを離し、片付ける側は、他のスレッドの分が
-/// 消えるのを待つ。自分のスレッドの分は、待っても消えないので数えない。
-pub struct Users(Vec<(usize, ros2_abi::libc::pthread_t)>);
-
-pub fn current_thread() -> ros2_abi::libc::pthread_t {
-    // SAFETY: 引数も前提も無い。
-    unsafe { ros2_abi::libc::pthread_self() }
-}
-
-impl Users {
-    pub const fn new() -> Self {
-        Self(Vec::new())
-    }
-
-    pub fn enter(&mut self, target: usize) {
-        self.0.push((target, current_thread()));
-    }
-
-    pub fn leave(&mut self, target: usize) {
-        let user = (target, current_thread());
-        if let Some(position) = self.0.iter().position(|entry| *entry == user) {
-            self.0.swap_remove(position);
-        }
-    }
-
-    pub fn used_elsewhere(&self, target: usize) -> bool {
-        self.0.iter().any(|(used, thread)| *used == target && *thread != current_thread())
     }
 }
 

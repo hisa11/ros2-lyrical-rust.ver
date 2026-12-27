@@ -8,14 +8,14 @@
 use core::ffi::{VaList, c_char, c_int};
 use core::ptr::null;
 use core::sync::atomic::{AtomicBool, AtomicU8, Ordering};
-use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{PoisonError, RwLock};
 
 use ros2_abi::interfaces::*;
 use ros2_abi::rcl::*;
 use ros2_abi::rcutils::*;
 use ros2_abi::{check_allocator, check_arg, check_null_msg, set_error};
 
-use crate::util::{LineStorage, Users, autoinit_logging, line_buffer, report_failure};
+use crate::util::{LineStorage, autoinit_logging, line_buffer, report_failure};
 
 /// `rcl_logging_multiple_output_handler` が呼ぶ出力先。この順に呼ぶ。
 static OUTPUTS: AtomicU8 = AtomicU8::new(0);
@@ -27,23 +27,19 @@ const EXTERNAL: u8 = 4;
 static ROSOUT_ENABLED: AtomicBool = AtomicBool::new(false);
 static EXTERNAL_ENABLED: AtomicBool = AtomicBool::new(false);
 
-struct External {
-    active: bool,
-    allocator: rcl_allocator_t,
-    users: Users,
-}
+/// 使える間だけ入っている、外部ライブラリへの出力で使う allocator。ログを渡す間は読み取り側で持ち、
+/// 止める側は書き込み側を取ることで、渡し終わるのを待つ。
+static EXTERNAL_LIBRARY: RwLock<Option<LibraryAllocator>> = RwLock::new(None);
+
+#[derive(Clone, Copy)]
+struct LibraryAllocator(rcl_allocator_t);
 // SAFETY: allocator の `state` は、どのスレッドから使ってもよいものを渡すのが呼び出し側との契約。
-unsafe impl Send for External {}
+unsafe impl Send for LibraryAllocator {}
+// SAFETY: 同上。
+unsafe impl Sync for LibraryAllocator {}
 
-static LIBRARY: Mutex<External> = Mutex::new(External {
-    active: false,
-    allocator: rcutils_allocator_t::ZERO,
-    users: Users::new(),
-});
-static LIBRARY_UNUSED: Condvar = Condvar::new();
-
-fn library() -> MutexGuard<'static, External> {
-    LIBRARY.lock().unwrap_or_else(PoisonError::into_inner)
+fn set_external_library(allocator: Option<LibraryAllocator>) {
+    *EXTERNAL_LIBRARY.write().unwrap_or_else(PoisonError::into_inner) = allocator;
 }
 
 #[unsafe(no_mangle)]
@@ -101,10 +97,7 @@ pub unsafe extern "C" fn rcl_logging_configure_with_output_handler(
             if rcl_logging_external_set_logger_level(null(), default_level) != RCL_LOGGING_RET_OK {
                 status = RCL_RET_ERROR;
             }
-            let mut library = library();
-            library.allocator = *allocator;
-            library.active = true;
-            drop(library);
+            set_external_library(Some(LibraryAllocator(*allocator)));
             OUTPUTS.fetch_or(EXTERNAL, Ordering::AcqRel);
         }
     }
@@ -135,12 +128,7 @@ pub unsafe extern "C" fn rcl_logging_fini() -> rcl_ret_t {
         status = rcl_logging_rosout_fini();
     }
     if status == RCL_RET_OK && EXTERNAL_ENABLED.load(Ordering::Acquire) {
-        let mut library = library();
-        library.active = false;
-        while library.users.used_elsewhere(0) {
-            library = LIBRARY_UNUSED.wait(library).unwrap_or_else(PoisonError::into_inner);
-        }
-        drop(library);
+        set_external_library(None);
         status = rcl_logging_external_shutdown();
     }
     status
@@ -173,29 +161,6 @@ pub unsafe extern "C" fn rcl_logging_multiple_output_handler(
     }
 }
 
-/// 生きている間は外部ライブラリが止まらない。
-struct InUse {
-    allocator: rcl_allocator_t,
-}
-
-impl InUse {
-    fn start() -> Option<Self> {
-        let mut library = library();
-        if !library.active {
-            return None;
-        }
-        library.users.enter(0);
-        Some(Self { allocator: library.allocator })
-    }
-}
-
-impl Drop for InUse {
-    fn drop(&mut self) {
-        library().users.leave(0);
-        LIBRARY_UNUSED.notify_all();
-    }
-}
-
 unsafe fn external_output_handler(
     location: *const rcutils_log_location_t,
     severity: c_int,
@@ -204,11 +169,12 @@ unsafe fn external_output_handler(
     format: *const c_char,
     args: *mut VaList<'_>,
 ) {
-    let Some(library) = InUse::start() else { return };
+    let library = EXTERNAL_LIBRARY.read().unwrap_or_else(PoisonError::into_inner);
+    let Some(LibraryAllocator(allocator)) = *library else { return };
     let mut message_storage = LineStorage::uninit();
-    let mut message = line_buffer(&mut message_storage, library.allocator);
+    let mut message = line_buffer(&mut message_storage, allocator);
     let mut output_storage = LineStorage::uninit();
-    let mut output = line_buffer(&mut output_storage, library.allocator);
+    let mut output = line_buffer(&mut output_storage, allocator);
 
     if rcutils_char_array_vsprintf(&mut message, format, (*args).clone()) != RCUTILS_RET_OK {
         report_failure(c"failed to format user log message: ");

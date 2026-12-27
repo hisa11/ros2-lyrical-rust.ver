@@ -3,6 +3,7 @@
 #   tools/pytest_upstream.sh rclpy
 #   tools/pytest_upstream.sh ros2topic
 #   VARIANTS=rust FILES="test_node test_timer" tools/pytest_upstream.sh rclpy
+#   DOMAIN_BASE=61 ...   別のパッケージと同時に走らせるとき、ドメインIDをずらす
 #   ONLY / OVERLAY は tools/conformance.sh と同じ。既定は配布用の target/overlay/lib
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -10,15 +11,22 @@ PKG=${1:?package name}
 SRC=$(ls -d target/upstream/{rclpy,ros2cli}/"$PKG"/test 2>/dev/null | head -1 || true)
 [ -n "$SRC" ] || { echo "no such package: $PKG" >&2; exit 2; }
 tools/dev.sh exec env PKG="$PKG" SRC="$SRC" VARIANTS="${VARIANTS:-c rust}" ONLY="${ONLY:-}" FILES="${FILES:-}" \
-  OVERLAY="/ws/${OVERLAY:-target/overlay/lib}" JOBS="${JOBS:-4}" bash -euc '
+  OVERLAY="/ws/${OVERLAY:-target/overlay/lib}" JOBS="${JOBS:-4}" DOMAIN_BASE="${DOMAIN_BASE:-1}" bash -euc '
   base=/ws/target/conformance/$PKG-py; mkdir -p "$base"
+  # ros2cli のテストが使うノードとインターフェース
+  fixtures=/ws/target/fixtures
+  if [ "$PKG" != rclpy ]; then
+    [ -d $fixtures/install ] || (mkdir -p $fixtures; cd $fixtures; colcon --log-base log build \
+      --base-paths ../upstream/ros2cli --packages-select ros2cli_test_interfaces ros2lifecycle_test_fixtures)
+    set +u; . $fixtures/install/local_setup.bash; set -u
+  fi
   # 上流のツリーで走らせると、.so の無いソースの rclpy が先に import される。
   rm -rf "$base/test"; cp -r "$SRC" "$base/test"
   # rclpy の __init__.py はビルド木の拡張モジュールを読ませるためのもの。ここでは apt の実物を試す。
   rm -f "$base/test/__init__.py"
   one() {
     IFS=" " read -r id file <<< "$1"
-    export ROS_DOMAIN_ID=$((1 + id % 100)) ROS_LOG_DIR=$base/ros-log
+    export ROS_DOMAIN_ID=$((DOMAIN_BASE + id % 60)) ROS_LOG_DIR=$base/ros-log
     timeout -k 5 170 python3 -m pytest -q -p no:cacheprovider --junitxml="$out/$file.xml" "test/$file.py" \
       > "$out/$file.log" 2>&1
     code=$?

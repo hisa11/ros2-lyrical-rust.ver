@@ -3,14 +3,13 @@
 //! ロガー名からノードのパブリッシャを引く表を持ち、ログを `/rosout` へ流す。
 //!
 //! 上流は表を無防備なグローバル変数に置き、呼び出し側（rclcpp / rclpy）が全体を1つの mutex で囲むことを
-//! 前提にしている。ここでは囲まれていなくても壊れないよう、表をロックの中に置く。ただし rcl の
+//! 前提にしている。ここでは囲まれていなくても壊れないよう、表をロックの中に置く。
+//!
 //! パブリッシャを作る・使う・破棄する間はロックを離す。どれもログを出し、同じハンドラに戻りうるため。
-//! 使用中のパブリッシャを破棄しないための待ち合わせは [`Users`] で行う。
+//! 代わりに `State::in_use` に書いておき、破棄する側は使い終わるのを待つ。
 use core::ffi::{CStr, VaList, c_char, c_int, c_void};
 use core::mem::MaybeUninit;
-use core::ops::{Deref, DerefMut};
 use core::ptr::{null, null_mut};
-use core::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 
 use ros2_abi::interfaces::*;
@@ -20,7 +19,7 @@ use ros2_abi::rcutils::*;
 use ros2_abi::rosidl::*;
 use ros2_abi::{check_arg, check_null_msg, log_named, set_error, set_error_fmt};
 
-use crate::util::{LineStorage, OwnedString, Users, current_thread, line_buffer, report_failure};
+use crate::util::{LineStorage, OwnedString, line_buffer, report_failure};
 
 /// ロガー名の表の値。子ロガーは親と同じ値を持つ。キーの文字列は、ノードか `Sublogger` のもの。
 #[repr(C)]
@@ -28,8 +27,6 @@ use crate::util::{LineStorage, OwnedString, Users, current_thread, line_buffer, 
 struct Entry {
     node: *mut rcl_node_t,
     publisher: rcl_publisher_t,
-    /// `State::users` と `State::retiring` での呼び名。アドレスは破棄の直後に再利用されうるので使わない。
-    id: usize,
 }
 
 /// 子ロガーの表の値。`name` は両方の表のキーを兼ねる。
@@ -45,14 +42,14 @@ struct State {
     loggers: rcutils_hash_map_t,
     subloggers: rcutils_hash_map_t,
     allocator: rcl_allocator_t,
-    /// 表から外れたが、持ち主のノードがまだ生きているパブリッシャ。同じ名前の別のノードが
-    /// 終わったときにできる。持ち主が終わるときに片付ける。
+    /// 表から外れたが、まだ破棄していないパブリッシャ。同じロガー名の別のノードが先に終わると残る。
+    /// 持ち主のノードが終わるときに破棄する。
     orphans: Vec<Entry>,
-    users: Users,
-    /// 破棄の途中のパブリッシャと、その持ち主のノード。新しく使い始めない。
-    retiring: Vec<(usize, usize)>,
+    /// ログを出している最中のパブリッシャ（`impl`）と、パブリッシャを破棄している最中のノード。
+    /// 複数のスレッドが使っていれば、その数だけ入る。
+    in_use: Vec<usize>,
 }
-// SAFETY: 指す先はロックの中か、`users` と `retiring` で守られた範囲でだけ触る。
+// SAFETY: 指す先は、ロックの中か、`in_use` に書いてある間だけ触る。
 unsafe impl Send for State {}
 
 static STATE: Mutex<State> = Mutex::new(State {
@@ -61,64 +58,21 @@ static STATE: Mutex<State> = Mutex::new(State {
     subloggers: rcutils_hash_map_t { r#impl: null_mut() },
     allocator: rcutils_allocator_t::ZERO,
     orphans: Vec::new(),
-    users: Users::new(),
-    retiring: Vec::new(),
+    in_use: Vec::new(),
 });
-/// `users` か `retiring` が減った。
-static CHANGED: Condvar = Condvar::new();
-/// 次の `Entry::id`。
-static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
-/// ロックを持っているスレッド。表の拡張に失敗した `rcutils_hash_map_set` はログを出すので、
-/// そこから戻ってきたハンドラが自分のロックを待って固まるのを避ける。
-static HOLDER: AtomicU64 = AtomicU64::new(0);
+/// `in_use` が減った。
+static RELEASED: Condvar = Condvar::new();
 
-struct Holding;
+fn lock() -> MutexGuard<'static, State> {
+    STATE.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
-impl Holding {
-    fn new() -> Self {
-        HOLDER.store(current_thread(), Ordering::Relaxed);
-        Self
+/// `target` を使っているスレッドが無くなるまで待つ。その間はロックを離す。
+fn wait_unused(mut state: MutexGuard<'static, State>, target: usize) -> MutexGuard<'static, State> {
+    while state.in_use.contains(&target) {
+        state = RELEASED.wait(state).unwrap_or_else(PoisonError::into_inner);
     }
-}
-
-impl Drop for Holding {
-    fn drop(&mut self) {
-        HOLDER.store(0, Ordering::Relaxed);
-    }
-}
-
-/// 目印を消してからロックを離すよう、この順に並べる。
-struct Locked {
-    holding: Holding,
-    guard: MutexGuard<'static, State>,
-}
-
-fn lock() -> Locked {
-    let guard = STATE.lock().unwrap_or_else(PoisonError::into_inner);
-    Locked { holding: Holding::new(), guard }
-}
-
-impl Locked {
-    /// `CHANGED` を待つ。その間はロックを離す。
-    fn wait(self) -> Self {
-        let Self { holding, guard } = self;
-        drop(holding);
-        let guard = CHANGED.wait(guard).unwrap_or_else(PoisonError::into_inner);
-        Self { holding: Holding::new(), guard }
-    }
-}
-
-impl Deref for Locked {
-    type Target = State;
-    fn deref(&self) -> &State {
-        &self.guard
-    }
-}
-
-impl DerefMut for Locked {
-    fn deref_mut(&mut self) -> &mut State {
-        &mut self.guard
-    }
+    state
 }
 
 /// 値の型は、表を作ったときの大きさと一致していること。
@@ -176,8 +130,11 @@ unsafe fn init_map(
 }
 
 impl State {
-    fn is_retiring(&self, id: usize) -> bool {
-        self.retiring.iter().any(|(retiring, _)| *retiring == id)
+    fn release(&mut self, target: usize) {
+        if let Some(position) = self.in_use.iter().position(|used| *used == target) {
+            self.in_use.swap_remove(position);
+        }
+        RELEASED.notify_all();
     }
 
     unsafe fn drop_sublogger(&mut self, name: *const c_char) -> rcutils_ret_t {
@@ -224,26 +181,23 @@ impl State {
         let ret = rcutils_hash_map_fini(&mut self.subloggers);
         if ret == RCUTILS_RET_OK {
             self.initialized = false;
-            CHANGED.notify_all();
         }
         ret
     }
 }
 
-/// 他のスレッドが使い終わるのを待ってパブリッシャを破棄する。その間はロックを離す。
-/// 2つ目の戻り値は `rcl_publisher_fini` の結果、3つ目は実際に破棄されたかどうか。
-unsafe fn finalize(mut state: Locked, entry: Entry) -> (Locked, rcl_ret_t, bool) {
-    state.retiring.push((entry.id, entry.node as usize));
-    while state.users.used_elsewhere(entry.id) {
-        state = state.wait();
-    }
-    drop(state);
-    let mut publisher = entry.publisher;
-    let ret = rcl_publisher_fini(&mut publisher, entry.node);
+/// 表から外したパブリッシャを破棄する。その間はロックを離す。
+unsafe fn finalize(
+    mut state: MutexGuard<'static, State>,
+    mut entry: Entry,
+) -> (MutexGuard<'static, State>, rcl_ret_t) {
+    // 待っている間にも、表に無いのを見た別のスレッドがノードを解放しうるので、先に書く。
+    state.in_use.push(entry.node as usize);
+    drop(wait_unused(state, entry.publisher.r#impl as usize));
+    let ret = rcl_publisher_fini(&mut entry.publisher, entry.node);
     let mut state = lock();
-    state.retiring.retain(|(retiring, _)| *retiring != entry.id);
-    CHANGED.notify_all();
-    (state, ret, ret == RCL_RET_OK || publisher.r#impl.is_null())
+    state.release(entry.node as usize);
+    (state, ret)
 }
 
 #[unsafe(no_mangle)]
@@ -276,25 +230,18 @@ pub unsafe extern "C" fn rcl_logging_rosout_fini() -> rcl_ret_t {
     // 1つ片付けるたびにロックを離すので、その間に増えた分も含めて無くなるまで繰り返す。
     // 別のスレッドの同じ呼び出しが先に終わることもある。
     while state.initialized {
-        if let Some(orphan) = state.orphans.pop() {
-            (state, _, _) = finalize(state, orphan);
-            continue;
-        }
-        let entry = match next::<Entry>(&state.loggers, null()) {
-            Ok((_, entry)) => entry,
-            Err(RCUTILS_RET_HASH_MAP_NO_MORE_ENTRIES) => {
-                return rcl_convert_rcutils_ret_to_rcl_ret(state.close());
-            }
-            Err(ret) => return rcl_convert_rcutils_ret_to_rcl_ret(ret),
+        let entry = match state.orphans.pop() {
+            Some(orphan) => orphan,
+            None => match next::<Entry>(&state.loggers, null()) {
+                Ok((_, entry)) => entry,
+                Err(RCUTILS_RET_HASH_MAP_NO_MORE_ENTRIES) => {
+                    return rcl_convert_rcutils_ret_to_rcl_ret(state.close());
+                }
+                Err(ret) => return rcl_convert_rcutils_ret_to_rcl_ret(ret),
+            },
         };
-        if state.is_retiring(entry.id) {
-            state = state.wait();
-            continue;
-        }
-        (state, _, _) = finalize(state, entry);
-        if state.initialized {
-            state.remove_entries(entry.node);
-        }
+        state.remove_entries(entry.node);
+        (state, _) = finalize(state, entry);
     }
     RCL_RET_OK
 }
@@ -344,11 +291,7 @@ pub unsafe extern "C" fn rcl_logging_rosout_init_publisher_for_node(
     let mut options = rcl_publisher_get_default_options();
     options.qos = (*node_options).rosout_qos;
     options.allocator = (*node_options).allocator;
-    let mut entry = Entry {
-        node,
-        publisher: rcl_get_zero_initialized_publisher(),
-        id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
-    };
+    let mut entry = Entry { node, publisher: rcl_get_zero_initialized_publisher() };
     let ret =
         rcl_publisher_init(&mut entry.publisher, node, type_support, c"/rosout".as_ptr(), &options);
     if ret != RCL_RET_OK {
@@ -391,39 +334,23 @@ pub unsafe extern "C" fn rcl_logging_rosout_fini_publisher_for_node(
         return RCL_RET_ERROR;
     }
 
-    let mut state = lock();
     // 別のスレッドの `rcl_logging_rosout_fini` が、このノードのパブリッシャを破棄しているかもしれない。
     // 戻った後に呼び出し側がノードを解放するので、終わるまで待つ。
-    while state.retiring.iter().any(|(_, owner)| *owner == node as usize) {
-        state = state.wait();
-    }
+    let mut state = wait_unused(lock(), node as usize);
     if !state.initialized {
         return RCL_RET_OK;
     }
-    let mut result = RCL_RET_OK;
-    match get::<Entry>(&state.loggers, logger_name) {
-        Ok(entry) if entry.node == node => {
-            let finalized;
-            (state, result, finalized) = finalize(state, entry);
-            // 破棄されていなければ表に残し、もう一度呼べるようにする。
-            if state.initialized && finalized {
-                state.remove_entries(node);
-            }
-        }
-        // 同じロガー名の別のノードが登録したもの。警告のとおり、その名前のログはここで止まる。
-        Ok(entry) => {
-            state.remove_entries(entry.node);
-            // 破棄の途中なら、破棄しているスレッドに任せる。
-            if !state.is_retiring(entry.id) {
-                state.orphans.push(entry);
-            }
-        }
-        Err(_) => {}
+    if let Ok(entry) = get::<Entry>(&state.loggers, logger_name) {
+        // 同じロガー名の別のノードが登録したものでも外す（警告のとおり、その名前のログはここで止まる）。
+        // 破棄は持ち主が終わるときに行う。
+        state.remove_entries(entry.node);
+        state.orphans.push(entry);
     }
+    let mut result = RCL_RET_OK;
     while let Some(position) = state.orphans.iter().position(|orphan| orphan.node == node) {
         let orphan = state.orphans.swap_remove(position);
         let ret;
-        (state, ret, _) = finalize(state, orphan);
+        (state, ret) = finalize(state, orphan);
         if result == RCL_RET_OK {
             result = ret;
         }
@@ -439,7 +366,9 @@ struct InUse {
 
 impl InUse {
     unsafe fn start(logger_name: *const c_char) -> Option<Self> {
-        if logger_name.is_null() || HOLDER.load(Ordering::Relaxed) == current_thread() {
+        // 名前の無いログは、ロックを持ったまま呼んだ `rcutils_hash_map_set` からも来る。
+        // 名前の無いノードは無いので、表を見ずに戻ればよい。
+        if logger_name.is_null() || *logger_name == 0 {
             return None;
         }
         let mut state = lock();
@@ -447,18 +376,14 @@ impl InUse {
             return None;
         }
         let entry: Entry = get(&state.loggers, logger_name).ok()?;
-        if state.is_retiring(entry.id) {
-            return None;
-        }
-        state.users.enter(entry.id);
+        state.in_use.push(entry.publisher.r#impl as usize);
         Some(Self { entry, allocator: state.allocator })
     }
 }
 
 impl Drop for InUse {
     fn drop(&mut self) {
-        lock().users.leave(self.entry.id);
-        CHANGED.notify_all();
+        lock().release(self.entry.publisher.r#impl as usize);
     }
 }
 
