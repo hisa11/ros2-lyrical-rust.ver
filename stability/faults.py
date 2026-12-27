@@ -147,14 +147,14 @@ def kill_peer(bench):
 def shm_full(bench):
     """/dev/shm が5秒間いっぱいになる"""
     filler = pathlib.Path(f"/dev/shm/filler-{bench.log.name}")
-    with open(filler, "wb") as file:
-        try:
+    try:  # 同時に走る他の組が先に埋めていれば、作る時点で失敗する。どちらでも満杯
+        with open(filler, "wb", buffering=0) as file:
             while True:
                 file.write(bytes(1 << 20))
-        except OSError:
-            pass
+    except OSError:
+        pass
     time.sleep(5)
-    filler.unlink()
+    filler.unlink(missing_ok=True)
 
 
 @fault
