@@ -31,7 +31,8 @@ class Failed(Exception):
 
 
 def environment(variant):
-    env = dict(os.environ, PYTHONUNBUFFERED="1", RCUTILS_COLORIZED_OUTPUT="0")
+    # Zenoh 本体は警告を色付きで標準出力に書く。`ros2 param dump` などの結果に混ざらないように止める。
+    env = dict(os.environ, PYTHONUNBUFFERED="1", RCUTILS_COLORIZED_OUTPUT="0", RUST_LOG="error")
     if variant == "rust":
         env["LD_LIBRARY_PATH"] = OVERLAY + ":" + env["LD_LIBRARY_PATH"]
     return env
@@ -196,8 +197,9 @@ def parameters(a, b):
         )
         name = "/ns/renamed"
         eventually(b, "ros2", "param", "get", name, "answer", expect="Integer value is: 42")
-        run(b, "ros2", "param", "get", name, "nested.text", expect="こんにちは")
-        run(b, "ros2", "param", "set", name, "added", "[a, b]", expect="successful")
+        # ros2 コマンドは起動のたびに相手を探し直し、混んでいると公式版どうしでも Node not found になる。
+        eventually(b, "ros2", "param", "get", name, "nested.text", expect="こんにちは")
+        eventually(b, "ros2", "param", "set", name, "added", "[a, b]", expect="successful")
         dumped = run(b, "ros2", "param", "dump", name)
         for expected in ("answer: 42", "flag: true", "- 1.5", "- a"):
             if expected not in dumped:

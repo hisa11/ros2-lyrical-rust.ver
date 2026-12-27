@@ -13,7 +13,7 @@ def reports(variant):
     """(実行ファイル名, 報告) を順に返す。Python（テストの起動役）自身の報告は除く。"""
     for path in sorted((root / f"{package}-{variant}").glob("report.*")):
         executable = path.name.split(".", 1)[1].rsplit(".", 1)[0]
-        if not executable.startswith(("python", "ctest", "cmake")):
+        if not executable.startswith(("python", "ctest", "cmake", "timeout")):
             yield executable, path.read_text(errors="replace")
 
 
@@ -23,10 +23,15 @@ def frames(stack):
             if re.match(r"\s+#\d+ ", line) and not re.search(r"lib[at]san|libsanitizer|sanitizer_common", line)]
 
 
+LIBRARIES = ("rcutils|rmw|rosidl_runtime_c|rcl|rcl_yaml_param_parser|rcl_action|rcl_lifecycle|rcl_logging_interface"
+             "|rmw_implementation")
+# ソースの場所が分かる行と、ライブラリの中の番地だけの行がある。
+OWN = re.compile(rf"\bcrates/|/upstream/(?!.*/test/).*/src/|[/(]lib(?:{LIBRARIES})\.so\+")
+
+
 def is_own(stack):
-    """読み書きした本人（memcpy や free は検査用ライブラリの中なので、その呼び出し元）が、9つの .so の中か。"""
-    return bool(re.search(r"\((?:librcutils|librmw|librosidl_runtime_c|librcl|librcl_yaml_param_parser|librcl_action"
-                          r"|librcl_lifecycle|librcl_logging_interface|librmw_implementation)\.so\+", (frames(stack) or [""])[0]))
+    """読み書き・確保した本人（memcpy や malloc は検査用ライブラリの中なので、その呼び出し元）が、9つの .so の中か。"""
+    return bool(OWN.search((frames(stack) or [""])[0]))
 
 
 failed = 0

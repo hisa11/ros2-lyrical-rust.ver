@@ -13,7 +13,15 @@ description: Rust版ライブラリが本物の ROS 2 Lyrical と同じ挙動か
 5. `tools/integration.sh` — rclcpp / rclpy / ros2cli / rosbag2 を各RMWで動かす。
 6. `tools/pytest_upstream.sh <rclpy|ros2xxx>` と `tools/conformance.sh <rclcpp|rclcpp_action>` — 上位の公式テスト。
 
+7. 並行性・後始末・ロック・確保に触ったら、`docs/STABILITY.md` の試験のうち関わるものを走らせる。最低限は次の4つ。
+   - `python3 tools/panic_sites.py --check`（使用中に止まりうる箇所が増えていないか）
+   - `tools/checked_build.sh thread` と `address` のあと、`tools/dev.sh exec stability/race.sh` と `tools/sanitized_tests.sh <thread|address> <package>`
+   - `tools/dev.sh exec stability/exception.sh`（C++の例外が通り抜けたあとに固まらないか）
+   - `tools/faults.sh memory_exhausted kill_peer`（枯渇と突然死からの復帰）
+
 移植の途中は `tools/hybrid.sh <package> <モジュール...>` を使う。挙げたモジュールだけRust、残りは上流のCのままの `.so` を組み立てて同じテストにかける。1ファイル移すたびに全テストを回せるので、壊したファイルがすぐ分かる。並行に作業するときは `HYBRID=<名前>` で置き場所を分ける。
+
+試験どうしを同時に走らせるときは `ROS_DOMAIN_ID` を分ける。長時間の運転は `RLR_CONTAINER=rlr-soak` のように、ネットワークを切った専用のコンテナで行う（混線すると、抜けの数やメモリの傾きが意味を失う）。
 
 判定：
 - 合格 = 「C版で通るテストが全てRust版でも通る」。C版でも落ちるものは環境要因として分ける。

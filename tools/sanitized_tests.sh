@@ -30,13 +30,15 @@ for PKG in "$@"; do
         ctest -j"$JOBS" --timeout 200 -LE "linter|performance" ${own:+-E "^($own)\$"} > "$out/ctest.log" 2>&1) || true
       # 自前の LD_PRELOAD を使うテストは、検査用のライブラリが外れてしまうので、実行ファイルを直接起動する。
       for name in ${own//|/ }; do
-        binary=$(find "$B" -maxdepth 2 -name "$name" -type f -perm -u+x | head -n 1)
+        binary=$(find "$B" -maxdepth 2 -name "${name%%__rmw_*}" -type f -perm -u+x | head -n 1)
+        case $name in *__rmw_*) export RMW_IMPLEMENTATION=${name##*__} ;; *) unset RMW_IMPLEMENTATION ;; esac
         [ -n "$binary" ] || { echo "  9999 - $name (直接起動できない)" >> "$out/ctest.log"; continue; }
         (cd "$(dirname "$binary")" && env LD_LIBRARY_PATH="$path:$LD_LIBRARY_PATH" LD_PRELOAD=$library LSAN_OPTIONS=exitcode=0 \
           ASAN_OPTIONS="$common:detect_leaks=1:allocator_may_return_null=1:new_delete_type_mismatch=0" \
           TSAN_OPTIONS="$common:exitcode=0" timeout -s KILL 60 "$binary" > "$out/$name.log" 2>&1) \
           || echo "  9999 - $name (直接起動して失敗)" >> "$out/ctest.log"
       done
+      unset RMW_IMPLEMENTATION
     done
   '
   python3 tools/sanitizer_report.py "$KIND" "$PKG"
